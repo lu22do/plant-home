@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Lobby } from './components/Lobby.jsx';
 import { MarketSidebar } from './components/MarketSidebar.jsx';
 import { ResultsModal } from './components/ResultsModal.jsx';
+import { RivalsPanel } from './components/RivalsPanel.jsx';
 import { RulesModal } from './components/RulesModal.jsx';
 import { SunTracker } from './components/SunTracker.jsx';
 import { WindowboxGrid } from './components/WindowboxGrid.jsx';
@@ -75,7 +76,26 @@ function pushFeed(feed, items) {
   return [...(feed || []), ...items].slice(-24);
 }
 
+const WIDE_LAYOUT_QUERY = '(min-width: 1440px)';
+
+function useIsWideLayout() {
+  const [isWide, setIsWide] = useState(() =>
+    typeof window !== 'undefined' ? window.matchMedia(WIDE_LAYOUT_QUERY).matches : false,
+  );
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const mq = window.matchMedia(WIDE_LAYOUT_QUERY);
+    const onChange = (event) => setIsWide(event.matches);
+    mq.addEventListener('change', onChange);
+    return () => mq.removeEventListener('change', onChange);
+  }, []);
+
+  return isWide;
+}
+
 export default function App() {
+  const isWideLayout = useIsWideLayout();
   const [playerName, setPlayerName] = useState('Gardener');
   const [avatarColor, setAvatarColor] = useState(AVATAR_COLORS[0].hex);
   const [onlinePlayerId] = useState(() => getOrCreatePlayerId());
@@ -730,7 +750,32 @@ export default function App() {
         roomCode={game.roomCode}
       />
 
-      <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 py-4 grid lg:grid-cols-[1fr_340px] gap-4 items-start">
+      <main
+        className={`flex-1 w-full max-w-[1680px] mx-auto px-3 sm:px-5 py-4 grid gap-4 items-start ${
+          isWideLayout ? 'grid-cols-[256px_1fr_304px]' : 'lg:grid-cols-[1fr_340px]'
+        }`}
+      >
+        {isWideLayout && (
+          <aside className="rounded-3xl bg-white/88 border border-soil/15 shadow-sm flex flex-col overflow-hidden sticky top-[116px] max-h-[calc(100vh-132px)]">
+            <div className="px-3.5 py-2.5 bg-cream border-b border-soil/10 flex items-center gap-1.5 text-xs font-extrabold text-forest">
+              <span>🏆</span>
+              <span>Rivals & Feed</span>
+            </div>
+            <div className="p-3.5 overflow-y-auto flex-1">
+              <RivalsPanel
+                player={localPlayer}
+                players={game.players}
+                feed={game.feed}
+                elapsedSec={game.elapsedSec}
+                sabotageEnabled={game.sabotageEnabled}
+                pollinatedPlants={pollinatedPlants}
+                onCastCloudyDay={handleCastCloudyDay}
+                feedMaxHeightClass="max-h-80"
+              />
+            </div>
+          </aside>
+        )}
+
         <div className="space-y-3">
           {/* Active Pollination indicator strip */}
           {activePollinationList.length > 0 && (
@@ -775,6 +820,7 @@ export default function App() {
           elapsedSec={game.elapsedSec}
           sabotageEnabled={game.sabotageEnabled}
           pollinatedPlants={pollinatedPlants}
+          showRivalsTab={!isWideLayout}
           onBuyShopItem={handleBuyShopItem}
           onCastCloudyDay={handleCastCloudyDay}
         />

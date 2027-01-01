@@ -8,6 +8,7 @@ import {
   SHOP_ITEMS,
   SHOP_REFRESH_INTERVAL_SEC,
 } from '../game/constants.js';
+import { RivalsPanel } from './RivalsPanel.jsx';
 
 export function MarketSidebar({
   activeTab,
@@ -19,6 +20,7 @@ export function MarketSidebar({
   elapsedSec,
   sabotageEnabled,
   pollinatedPlants,
+  showRivalsTab = true,
   onBuyShopItem,
   onCastCloudyDay,
 }) {
@@ -44,21 +46,22 @@ export function MarketSidebar({
 
   const tabs = [
     { id: 'shop', label: 'Shop', emoji: '🏪' },
-    { id: 'satchel', label: 'Satchel', emoji: '🎒', badge: totalSeeds + (player.items?.fertilizer || 0) + (player.items?.ladybug || 0) + (player.items?.cloudy_day || 0) },
-    { id: 'rivals', label: 'Rivals', emoji: '🏆' },
+    { id: 'bag', label: 'Bag', emoji: '🎒', badge: totalSeeds + (player.items?.fertilizer || 0) + (player.items?.ladybug || 0) + (player.items?.cloudy_day || 0) },
+    ...(showRivalsTab ? [{ id: 'rivals', label: 'Rivals', emoji: '🏆' }] : []),
   ];
+  const effectiveTab = !showRivalsTab && activeTab === 'rivals' ? 'shop' : activeTab;
 
   return (
     <aside className="rounded-3xl bg-white/88 border border-soil/15 shadow-sm flex flex-col overflow-hidden lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-132px)]">
       {/* Tabs */}
-      <div className="grid grid-cols-3 gap-1 p-1.5 bg-cream border-b border-soil/10">
+      <div className={`grid ${showRivalsTab ? 'grid-cols-3' : 'grid-cols-2'} gap-1 p-1.5 bg-cream border-b border-soil/10`}>
         {tabs.map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => onTabChange(tab.id)}
             className={`relative rounded-xl py-2 px-1 text-[11px] font-extrabold transition flex flex-col items-center gap-0.5 cursor-pointer ${
-              activeTab === tab.id
+              effectiveTab === tab.id
                 ? 'bg-forest text-white shadow-xs'
                 : 'text-espresso/70 hover:bg-white/70'
             }`}
@@ -68,7 +71,7 @@ export function MarketSidebar({
             {tab.badge > 0 && (
               <span
                 className={`absolute top-1 right-1.5 text-[9px] min-w-[15px] h-[15px] px-1 rounded-full flex items-center justify-center font-extrabold ${
-                  activeTab === tab.id ? 'bg-amber-sun text-espresso' : 'bg-terracotta text-white'
+                  effectiveTab === tab.id ? 'bg-amber-sun text-espresso' : 'bg-terracotta text-white'
                 }`}
               >
                 {tab.badge}
@@ -81,7 +84,7 @@ export function MarketSidebar({
       {/* Scrollable tab body */}
       <div className="p-3.5 overflow-y-auto flex-1 space-y-3">
         {/* SHOP TAB */}
-        {activeTab === 'shop' && (
+        {effectiveTab === 'shop' && (
           <>
             <div className="flex items-center justify-between text-xs bg-cream/80 border border-soil/10 rounded-xl px-3 py-2">
               <span className="font-bold text-espresso/75">Shared Market</span>
@@ -145,8 +148,8 @@ export function MarketSidebar({
           </>
         )}
 
-        {/* SATCHEL TAB */}
-        {activeTab === 'satchel' && (
+        {/* BAG TAB */}
+        {effectiveTab === 'bag' && (
           <div className="space-y-3">
             <div>
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-espresso/55 mb-2">
@@ -239,103 +242,16 @@ export function MarketSidebar({
         )}
 
         {/* RIVALS & FEED TAB */}
-        {activeTab === 'rivals' && (
-          <div className="space-y-3">
-            <div className="space-y-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-espresso/55">
-                Live Standings
-              </h3>
-              {standings.map((p, idx) => {
-                const isMe = p.id === player.id;
-                const growingTypes = Array.from(
-                  new Set(
-                    (p.pots || [])
-                      .filter((pot) => pot.plantType && pot.growth < 100 && pot.hydration > 0)
-                      .map((pot) => pot.plantType),
-                  ),
-                );
-                const cloudyLeft = Math.max(0, Math.ceil((p.cloudyUntil || 0) - elapsedSec));
-
-                return (
-                  <div
-                    key={p.id}
-                    className={`rounded-2xl border p-2.5 space-y-1.5 ${
-                      isMe ? 'bg-sage/18 border-forest/30' : 'bg-linen/70 border-soil/12'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2 min-w-0">
-                        <span className="text-xs font-extrabold text-espresso/50">#{idx + 1}</span>
-                        <span
-                          className="w-3 h-3 rounded-full shrink-0 border border-black/15"
-                          style={{ backgroundColor: p.avatarColor }}
-                        />
-                        <span className="text-xs font-bold truncate">
-                          {p.name}
-                          {isMe && ' (You)'}
-                        </span>
-                        {cloudyLeft > 0 && (
-                          <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-700 text-white">
-                            ☁️ {cloudyLeft}s
-                          </span>
-                        )}
-                      </div>
-                      <span className="text-sm font-extrabold text-forest">{p.points} pts</span>
-                    </div>
-
-                    <div className="flex items-center justify-between gap-2 text-[11px] text-espresso/65">
-                      <div className="flex items-center gap-1 flex-wrap">
-                        {growingTypes.length > 0 ? (
-                          growingTypes.map((type) => (
-                            <span
-                              key={type}
-                              className={`px-1.5 py-0.5 rounded-full text-[10px] font-bold ${
-                                pollinatedPlants?.[type]
-                                  ? 'bg-amber-sun/25 text-amber-950'
-                                  : 'bg-white border border-soil/10'
-                              }`}
-                              title={pollinatedPlants?.[type] ? 'Pollination bonus active!' : 'Growing'}
-                            >
-                              {PLANTS[type].emoji}
-                              {pollinatedPlants?.[type] ? ' 🐝' : ''}
-                            </span>
-                          ))
-                        ) : (
-                          <span className="italic opacity-65">No active plants</span>
-                        )}
-                      </div>
-
-                      {!isMe && sabotageEnabled && (player.items?.cloudy_day || 0) > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => onCastCloudyDay(p.id)}
-                          className="rounded-lg bg-slate-700 text-white text-[10px] font-bold px-2 py-1 hover:bg-slate-600 cursor-pointer"
-                        >
-                          ☁️ Cloud
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-
-            <div className="space-y-1.5">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-espresso/55">
-                Apartment Activity Feed
-              </h3>
-              <div className="space-y-1 max-h-56 overflow-y-auto pr-1">
-                {[...(feed || [])].reverse().map((ev) => (
-                  <div
-                    key={ev.id}
-                    className="text-[11px] text-espresso/75 bg-cream/70 rounded-xl px-2.5 py-1.5 border border-soil/8"
-                  >
-                    {ev.message}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
+        {effectiveTab === 'rivals' && (
+          <RivalsPanel
+            player={player}
+            players={players}
+            feed={feed}
+            elapsedSec={elapsedSec}
+            sabotageEnabled={sabotageEnabled}
+            pollinatedPlants={pollinatedPlants}
+            onCastCloudyDay={onCastCloudyDay}
+          />
         )}
       </div>
     </aside>

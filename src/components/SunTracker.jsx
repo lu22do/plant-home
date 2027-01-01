@@ -20,7 +20,7 @@ export function SunTracker({
 
   return (
     <header className="sticky top-0 z-30 bg-linen/92 backdrop-blur-md border-b border-soil/12">
-      <div className="max-w-[1440px] mx-auto px-3 sm:px-5 py-2.5 space-y-2">
+      <div className="max-w-[1680px] mx-auto px-3 sm:px-5 py-2.5 space-y-2">
         {/* Top row: Brand + Clock + Sun + Stats + Controls */}
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2.5">

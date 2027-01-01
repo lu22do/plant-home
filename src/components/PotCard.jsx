@@ -198,7 +198,7 @@ export function PotCard({
           ) : (
             <div className="text-center space-y-1">
               <p className="text-[11px] text-espresso/55 font-medium">
-                No seeds in satchel
+                No seeds in bag
               </p>
               <button
                 type="button"

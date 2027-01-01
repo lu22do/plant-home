@@ -438,7 +438,7 @@ export function plantSeed(player, potId, plantType, elapsedSec = 0) {
   if (potIndex === -1) return { ok: false, error: 'Pot not found.' };
   if (player.pots[potIndex].plantType) return { ok: false, error: 'Pot already has a plant.' };
   if ((player.seeds[plantType] || 0) < 1) {
-    return { ok: false, error: `No ${PLANTS[plantType].name} seeds in your satchel.` };
+    return { ok: false, error: `No ${PLANTS[plantType].name} seeds in your bag.` };
   }
 
   const next = clonePlayer(player);
