@@ -29,6 +29,7 @@ import {
   getActivePollinatedPlants,
   getMatchPhase,
   getSunState,
+  getWindowPots,
   harvestPot,
   mergeOnlineLocalPots,
   movePotToWindow,
@@ -510,5 +511,64 @@ describe('Windowbox Wars core rules', () => {
     assert.deepEqual(eastTypes, ['ghost_orchid', 'sunflower']);
     const succulentPot = botTurn.bot.pots.find((pot) => pot.plantType === 'succulent');
     assert.ok(succulentPot.window === 'south' || succulentPot.window === 'north');
+  });
+
+  it('appends moved/bought pots to the right and compacts left on removal', () => {
+    let p = createInitialPlayer({ id: 'p1', name: 'Ludo' });
+    // Starting windows: pot-1 east (slot 0), pot-2 south (slot 0), pot-3 west (slot 0)
+    // Add pot-1 into south (which already has pot-2): pot-2 stays left, pot-1 goes right
+    p = movePotToWindow(p, 'pot-1', 'south').player;
+    assert.deepEqual(
+      getWindowPots(p.pots, 'south').map((pot) => pot.id),
+      ['pot-2', 'pot-1'],
+    );
+    assert.equal(p.pots.find((pot) => pot.id === 'pot-2').windowSlot, 0);
+    assert.equal(p.pots.find((pot) => pot.id === 'pot-1').windowSlot, 1);
+
+    // Remove the left pot (pot-2) from south -> pot-1 shifts to slot 0 (left)
+    p = movePotToWindow(p, 'pot-2', 'east').player;
+    assert.deepEqual(
+      getWindowPots(p.pots, 'south').map((pot) => pot.id),
+      ['pot-1'],
+    );
+    assert.equal(p.pots.find((pot) => pot.id === 'pot-1').windowSlot, 0);
+
+    // Add pot-3 into south -> goes to the right (slot 1)
+    p = movePotToWindow(p, 'pot-3', 'south').player;
+    assert.deepEqual(
+      getWindowPots(p.pots, 'south').map((pot) => pot.id),
+      ['pot-1', 'pot-3'],
+    );
+    assert.equal(p.pots.find((pot) => pot.id === 'pot-3').windowSlot, 1);
+
+    // Harvesting the right pot preserves its slot
+    p.seeds.succulent = 1;
+    p = plantSeed(p, 'pot-3', 'succulent', 0).player;
+    p.pots.find((pot) => pot.id === 'pot-3').growth = 100;
+    p = harvestPot(p, 'pot-3').player;
+    assert.deepEqual(
+      getWindowPots(p.pots, 'south').map((pot) => pot.id),
+      ['pot-1', 'pot-3'],
+    );
+    assert.equal(p.pots.find((pot) => pot.id === 'pot-3').windowSlot, 1);
+
+    // Buying an extra pot into an occupied window adds it to the right (slot 1)
+    const shop = {
+      items: [{ itemId: 'extra_pot', stock: 1, maxStock: 1 }],
+      lastRefreshCycle: 0,
+      refreshCount: 1,
+    };
+    let buyer = createInitialPlayer({ id: 'p2', name: 'Buyer' });
+    buyer.credits = 200;
+    // Place pot-3 in 'north' (the modulo default when pots.length === 3)
+    buyer = movePotToWindow(buyer, 'pot-3', 'north').player;
+    const buyRes = buyFromShop(buyer, shop, 'extra_pot');
+    assert.equal(buyRes.ok, true);
+    assert.deepEqual(
+      getWindowPots(buyRes.player.pots, 'north').map((pot) => pot.id),
+      ['pot-3', 'pot-4'],
+    );
+    assert.equal(buyRes.player.pots.find((pot) => pot.id === 'pot-3').windowSlot, 0);
+    assert.equal(buyRes.player.pots.find((pot) => pot.id === 'pot-4').windowSlot, 1);
   });
 });

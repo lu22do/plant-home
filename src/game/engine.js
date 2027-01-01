@@ -35,10 +35,11 @@ function clonePlayer(player) {
   };
 }
 
-function makeEmptyPot(id, windowId) {
+function makeEmptyPot(id, windowId, windowSlot = 0) {
   return {
     id,
     window: windowId,
+    windowSlot,
     plantType: null,
     growth: 0,
     hydration: 100,
@@ -48,6 +49,12 @@ function makeEmptyPot(id, windowId) {
     overwateredUntil: 0,
     plantedAtSec: null,
   };
+}
+
+export function getWindowPots(pots = [], windowId) {
+  return pots
+    .filter((pot) => pot.window === windowId)
+    .sort((a, b) => (a.windowSlot ?? 0) - (b.windowSlot ?? 0));
 }
 
 export function getMatchPhase(elapsedSec, matchDurationSec = MATCH_DURATION_SEC) {
@@ -466,7 +473,19 @@ export function movePotToWindow(player, potId, targetWindow) {
   }
 
   const next = clonePlayer(player);
+  const oldWindow = next.pots[potIndex].window;
+  const existingTargetPots = getWindowPots(next.pots, targetWindow);
+  existingTargetPots.forEach((p, idx) => {
+    p.windowSlot = idx;
+  });
+
   next.pots[potIndex].window = targetWindow;
+  next.pots[potIndex].windowSlot = existingTargetPots.length;
+
+  const remainingOldPots = getWindowPots(next.pots, oldWindow);
+  remainingOldPots.forEach((p, idx) => {
+    p.windowSlot = idx;
+  });
   return { ok: true, player: next };
 }
 
@@ -540,7 +559,7 @@ export function harvestPot(player, potId) {
   next.points += spec.points;
   next.credits += spec.harvestCredits;
   next.harvested[pot.plantType] = (next.harvested[pot.plantType] || 0) + 1;
-  next.pots[potIndex] = makeEmptyPot(pot.id, pot.window);
+  next.pots[potIndex] = makeEmptyPot(pot.id, pot.window, pot.windowSlot ?? 0);
 
   return {
     ok: true,
@@ -580,7 +599,13 @@ export function buyFromShop(player, shop, itemId) {
       countInWindow(preferredWindow) < MAX_POTS_PER_WINDOW
         ? preferredWindow
         : WINDOWS.find((win) => countInWindow(win) < MAX_POTS_PER_WINDOW) || preferredWindow;
-    nextPlayer.pots.push(makeEmptyPot(`pot-${nextPlayer.pots.length + 1}`, newWindow));
+    const existingInNewWindow = getWindowPots(nextPlayer.pots, newWindow);
+    existingInNewWindow.forEach((p, idx) => {
+      p.windowSlot = idx;
+    });
+    nextPlayer.pots.push(
+      makeEmptyPot(`pot-${nextPlayer.pots.length + 1}`, newWindow, existingInNewWindow.length),
+    );
   }
 
   const nextShop = {
@@ -681,7 +706,7 @@ export function finalizeMatch(players) {
         p.points += spec.points;
         p.credits += spec.harvestCredits;
         p.harvested[pot.plantType] = (p.harvested[pot.plantType] || 0) + 1;
-        return makeEmptyPot(pot.id, pot.window);
+        return makeEmptyPot(pot.id, pot.window, pot.windowSlot ?? 0);
       }
       return pot;
     });

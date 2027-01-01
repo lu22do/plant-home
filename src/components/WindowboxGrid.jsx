@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MAX_POTS_PER_WINDOW, WINDOW_META } from '../game/constants.js';
+import { getWindowPots } from '../game/engine.js';
 import { PotCard } from './PotCard.jsx';
 
 const DISPLAY_ORDER = ['north', 'east', 'west', 'south'];
@@ -47,7 +48,7 @@ export function WindowboxGrid({
         const meta = WINDOW_META[winId];
         const rawLight = sunState.windowLightLevels[winId];
         const effectiveLight = isCloudy ? 'cloudy' : rawLight;
-        const potsHere = player.pots.filter((p) => p.window === winId);
+        const potsHere = getWindowPots(player.pots, winId);
         const isHovered = hoverWindow === winId;
         const isFull = potsHere.length >= MAX_POTS_PER_WINDOW;
         const canDropHere = !isFull || draggedPot?.window === winId;
@@ -81,7 +82,7 @@ export function WindowboxGrid({
               if (hoverWindow === winId) setHoverWindow(null);
             }}
             onDrop={(e) => handleDropOnWindow(e, winId)}
-            className={`rounded-3xl border-2 p-3 sm:p-3.5 min-h-[260px] flex flex-col transition-all ${boxTheme} ${
+            className={`rounded-3xl border-2 p-2.5 sm:p-3 min-h-[368px] xl:h-[368px] flex flex-col transition-all ${boxTheme} ${
               isHovered
                 ? canDropHere
                   ? 'ring-4 ring-forest/35 scale-[1.01]'
@@ -90,7 +91,7 @@ export function WindowboxGrid({
             }`}
           >
             {/* Window header sill */}
-            <div className="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-soil/10">
+            <div className="flex items-center justify-between gap-2 pb-2 mb-2 border-b border-soil/10">
               <div>
                 <h2 className="font-extrabold text-sm text-espresso flex items-center gap-1.5">
                   <span className="inline-flex items-center justify-center w-5 h-5 rounded-md bg-white/80 border border-soil/15 text-[11px] font-extrabold text-forest">
@@ -120,7 +121,7 @@ export function WindowboxGrid({
 
             {/* Pots inside this window */}
             {potsHere.length > 0 ? (
-              <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 flex-1">
+              <div className="grid grid-cols-1 xl:grid-cols-2 gap-2.5 flex-1 min-h-0">
                 {potsHere.map((pot) => (
                   <PotCard
                     key={pot.id}
