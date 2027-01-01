@@ -7,6 +7,7 @@ import {
   MATCH_DURATION_SEC,
   MATCH_SPEED_SCALE,
   MAX_POTS,
+  MAX_POTS_PER_WINDOW,
   OVERWATER_DURATION_SEC,
   OVERWATER_GROWTH_PENALTY,
   PLANT_ORDER,
@@ -434,5 +435,80 @@ describe('Windowbox Wars core rules', () => {
     assert.equal(botTurnWater.changed, true);
     assert.equal(botTurnWater.bot.pots[0].hydration, 100);
     assert.equal(botTurnWater.bot.pots[0].overwateredUntil, 0);
+  });
+
+  it('limits each window to MAX_POTS_PER_WINDOW pots for players, extra pots, and bots', () => {
+    assert.equal(MAX_POTS_PER_WINDOW, 2);
+
+    let p = createInitialPlayer({ id: 'p1', name: 'Ludo' });
+    // Starting windows: pot-1 east, pot-2 south, pot-3 west
+    const moveSecondIn = movePotToWindow(p, 'pot-2', 'east');
+    assert.equal(moveSecondIn.ok, true);
+    p = moveSecondIn.player;
+
+    // No-op move within the same full window is still allowed
+    const noopMove = movePotToWindow(p, 'pot-1', 'east');
+    assert.equal(noopMove.ok, true);
+
+    // 3rd pot into east is rejected
+    const moveThirdIn = movePotToWindow(p, 'pot-3', 'east');
+    assert.equal(moveThirdIn.ok, false);
+    assert.match(moveThirdIn.error, /full|2/i);
+
+    // Moving one pot out makes room again
+    const moveOut = movePotToWindow(p, 'pot-1', 'south');
+    assert.equal(moveOut.ok, true);
+    const moveThirdAfter = movePotToWindow(moveOut.player, 'pot-3', 'east');
+    assert.equal(moveThirdAfter.ok, true);
+    assert.equal(moveThirdAfter.player.pots.filter((pot) => pot.window === 'east').length, 2);
+
+    // Buying an extra pot avoids a full preferred window ('north' when length === 3)
+    const shop = {
+      items: [{ itemId: 'extra_pot', stock: 2, maxStock: 2 }],
+      lastRefreshCycle: 0,
+      refreshCount: 1,
+    };
+    let buyer = createInitialPlayer({ id: 'p2', name: 'Buyer' });
+    buyer.credits = 200;
+    buyer.pots[0].window = 'north';
+    buyer.pots[1].window = 'north';
+    buyer.pots[2].window = 'west';
+    const buyRes = buyFromShop(buyer, shop, 'extra_pot');
+    assert.equal(buyRes.ok, true);
+    assert.equal(buyRes.player.pots[3].window, 'east');
+    assert.equal(buyRes.player.pots.filter((pot) => pot.window === 'north').length, 2);
+
+    // Bot respects 2 pots per window and prioritizes higher-value plants in direct sun
+    let bot = createInitialPlayer({ id: 'bot-1', name: 'Fern', isBot: true });
+    bot.seeds.succulent = 1;
+    bot.seeds.sunflower = 1;
+    bot.seeds.ghost_orchid = 1;
+    bot = plantSeed(bot, 'pot-1', 'succulent', 0).player;
+    bot = plantSeed(bot, 'pot-2', 'sunflower', 0).player;
+    bot = plantSeed(bot, 'pot-3', 'ghost_orchid', 0).player;
+    bot.pots[0].window = 'west'; // shade
+    bot.pots[1].window = 'south'; // partial
+    bot.pots[2].window = 'west'; // shade
+
+    const botTurn = runBotTurn(
+      'bot-1',
+      {
+        elapsedSec: 0,
+        matchDurationSec: MATCH_DURATION_SEC,
+        speedScale: MATCH_SPEED_SCALE,
+        players: { 'bot-1': bot },
+        shop: createInitialShop({ elapsedSec: 0, matchDurationSec: MATCH_DURATION_SEC, rng: () => 0.5 }),
+        tradeMarket: [],
+        sabotageEnabled: false,
+      },
+      () => 0.99,
+    );
+    assert.equal(botTurn.changed, true);
+    const eastPots = botTurn.bot.pots.filter((pot) => pot.window === 'east');
+    assert.equal(eastPots.length, 2);
+    const eastTypes = eastPots.map((pot) => pot.plantType).sort();
+    assert.deepEqual(eastTypes, ['ghost_orchid', 'sunflower']);
+    const succulentPot = botTurn.bot.pots.find((pot) => pot.plantType === 'succulent');
+    assert.ok(succulentPot.window === 'south' || succulentPot.window === 'north');
   });
 });

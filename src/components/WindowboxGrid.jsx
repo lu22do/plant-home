@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { WINDOW_META } from '../game/constants.js';
+import { MAX_POTS_PER_WINDOW, WINDOW_META } from '../game/constants.js';
 import { PotCard } from './PotCard.jsx';
 
 const DISPLAY_ORDER = ['north', 'east', 'west', 'south'];
@@ -32,6 +32,15 @@ export function WindowboxGrid({
     }
   };
 
+  const windowCounts = player.pots.reduce(
+    (acc, p) => {
+      acc[p.window] = (acc[p.window] || 0) + 1;
+      return acc;
+    },
+    { east: 0, south: 0, west: 0, north: 0 },
+  );
+  const draggedPot = draggedPotId ? player.pots.find((p) => p.id === draggedPotId) : null;
+
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
       {DISPLAY_ORDER.map((winId) => {
@@ -40,6 +49,8 @@ export function WindowboxGrid({
         const effectiveLight = isCloudy ? 'cloudy' : rawLight;
         const potsHere = player.pots.filter((p) => p.window === winId);
         const isHovered = hoverWindow === winId;
+        const isFull = potsHere.length >= MAX_POTS_PER_WINDOW;
+        const canDropHere = !isFull || draggedPot?.window === winId;
 
         const boxTheme =
           effectiveLight === 'cloudy'
@@ -71,7 +82,11 @@ export function WindowboxGrid({
             }}
             onDrop={(e) => handleDropOnWindow(e, winId)}
             className={`rounded-3xl border-2 p-3 sm:p-3.5 min-h-[260px] flex flex-col transition-all ${boxTheme} ${
-              isHovered ? 'ring-4 ring-forest/35 scale-[1.01]' : ''
+              isHovered
+                ? canDropHere
+                  ? 'ring-4 ring-forest/35 scale-[1.01]'
+                  : 'ring-4 ring-terracotta/45'
+                : ''
             }`}
           >
             {/* Window header sill */}
@@ -85,10 +100,22 @@ export function WindowboxGrid({
                 </h2>
                 <p className="text-[11px] font-medium text-espresso/55">{meta.compass}</p>
               </div>
-              <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 ${lightLabel.cls}`}>
-                <span>{lightLabel.icon}</span>
-                <span>{lightLabel.text}</span>
-              </span>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${
+                    isFull
+                      ? 'bg-terracotta/15 text-terracotta-dark border-terracotta/30'
+                      : 'bg-white/75 text-espresso/60 border-soil/15'
+                  }`}
+                  title={`Up to ${MAX_POTS_PER_WINDOW} pots per window`}
+                >
+                  {potsHere.length}/{MAX_POTS_PER_WINDOW}
+                </span>
+                <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold flex items-center gap-1 ${lightLabel.cls}`}>
+                  <span>{lightLabel.icon}</span>
+                  <span>{lightLabel.text}</span>
+                </span>
+              </div>
             </div>
 
             {/* Pots inside this window */}
@@ -103,6 +130,7 @@ export function WindowboxGrid({
                     sunState={sunState}
                     isCloudy={isCloudy}
                     pollinatedPlants={pollinatedPlants}
+                    windowCounts={windowCounts}
                     onDragStart={setDraggedPotId}
                     onMovePot={onMovePot}
                     onPlantSeed={onPlantSeed}

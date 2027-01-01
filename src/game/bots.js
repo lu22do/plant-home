@@ -1,6 +1,7 @@
 import {
   MATCH_DURATION_SEC,
   MATCH_SPEED_SCALE,
+  MAX_POTS_PER_WINDOW,
   PLANTS,
   PLANT_ORDER,
   WINDOWS,
@@ -20,18 +21,27 @@ import {
   waterPot,
 } from './engine.js';
 
-function getBestWindowForPlant(plantType, sunState, currentWindow) {
+function getBestWindowForPlant(plantType, sunState, currentWindow, pots) {
   if (sunState.isGoldenHour || sunState.activeWindow === 'all') {
     return currentWindow;
   }
   const spec = PLANTS[plantType];
   if (!spec) return sunState.activeWindow;
 
-  const currentFactor = spec.sunFactor[sunState.windowLightLevels[currentWindow]] ?? 0;
-  let bestWindow = currentWindow;
-  let bestFactor = currentFactor;
+  const candidates = pots
+    ? WINDOWS.filter(
+        (win) =>
+          win === currentWindow ||
+          pots.filter((p) => p.window === win).length < MAX_POTS_PER_WINDOW,
+      )
+    : WINDOWS;
 
-  for (const win of WINDOWS) {
+  if (candidates.length === 0) return currentWindow;
+
+  let bestWindow = candidates.includes(currentWindow) ? currentWindow : candidates[0];
+  let bestFactor = spec.sunFactor[sunState.windowLightLevels[bestWindow]] ?? 0;
+
+  for (const win of candidates) {
     const factor = spec.sunFactor[sunState.windowLightLevels[win]] ?? 0;
     if (factor > bestFactor) {
       bestFactor = factor;
@@ -39,6 +49,21 @@ function getBestWindowForPlant(plantType, sunState, currentWindow) {
     }
   }
   return bestWindow;
+}
+
+function freeWindowSlotIfBlockedByEmptyPot(bot, targetWindow) {
+  const potsInTarget = bot.pots.filter((p) => p.window === targetWindow);
+  if (potsInTarget.length < MAX_POTS_PER_WINDOW) return { bot, changed: false };
+  const emptyPot = potsInTarget.find((p) => !p.plantType);
+  if (!emptyPot) return { bot, changed: false };
+  const fallbackWindow = WINDOWS.find(
+    (win) =>
+      win !== targetWindow &&
+      bot.pots.filter((p) => p.window === win).length < MAX_POTS_PER_WINDOW,
+  );
+  if (!fallbackWindow) return { bot, changed: false };
+  const res = movePotToWindow(bot, emptyPot.id, fallbackWindow);
+  return res.ok ? { bot: res.player, changed: true } : { bot, changed: false };
 }
 
 function chooseBestSeedToBuy(remainingSimSec, credits) {
@@ -136,11 +161,26 @@ export function runBotTurn(botId, state, rng = Math.random) {
     }
   }
 
-  // 3. Move growing pots into their optimal window (skip during Golden Hour where all windows are direct)
+  // 3. Move growing pots into their optimal window (higher-value plants claim slots first; skip during Golden Hour)
   if (!sunState.isGoldenHour && sunState.activeWindow !== 'all') {
-    for (const pot of bot.pots) {
-      if (!pot.plantType) continue;
-      const targetWindow = getBestWindowForPlant(pot.plantType, sunState, pot.window);
+    const orderedPotIds = bot.pots
+      .filter((p) => p.plantType)
+      .sort((a, b) => PLANTS[b.plantType].points - PLANTS[a.plantType].points)
+      .map((p) => p.id);
+
+    for (const potId of orderedPotIds) {
+      let pot = bot.pots.find((p) => p.id === potId);
+      if (!pot || !pot.plantType) continue;
+      const idealWindow = getBestWindowForPlant(pot.plantType, sunState, pot.window);
+      if (idealWindow !== pot.window) {
+        const freed = freeWindowSlotIfBlockedByEmptyPot(bot, idealWindow);
+        if (freed.changed) {
+          bot = freed.bot;
+          changed = true;
+          pot = bot.pots.find((p) => p.id === potId);
+        }
+      }
+      const targetWindow = getBestWindowForPlant(pot.plantType, sunState, pot.window, bot.pots);
       if (pot.window !== targetWindow) {
         const res = movePotToWindow(bot, pot.id, targetWindow);
         if (res.ok) {
@@ -160,7 +200,12 @@ export function runBotTurn(botId, state, rng = Math.random) {
     if (res.ok) {
       bot = res.player;
       changed = true;
-      const targetWindow = getBestWindowForPlant(ownedSeed, sunState, pot.window);
+      const idealWindow = getBestWindowForPlant(ownedSeed, sunState, pot.window);
+      if (idealWindow !== pot.window) {
+        const freed = freeWindowSlotIfBlockedByEmptyPot(bot, idealWindow);
+        if (freed.changed) bot = freed.bot;
+      }
+      const targetWindow = getBestWindowForPlant(ownedSeed, sunState, pot.window, bot.pots);
       if (pot.window !== targetWindow) {
         const moveRes = movePotToWindow(bot, pot.id, targetWindow);
         if (moveRes.ok) bot = moveRes.player;
@@ -199,7 +244,12 @@ export function runBotTurn(botId, state, rng = Math.random) {
           const pRes = plantSeed(bot, targetPot.id, desired, elapsedSec);
           if (pRes.ok) {
             bot = pRes.player;
-            const targetWindow = getBestWindowForPlant(desired, sunState, targetPot.window);
+            const idealWindow = getBestWindowForPlant(desired, sunState, targetPot.window);
+            if (idealWindow !== targetPot.window) {
+              const freed = freeWindowSlotIfBlockedByEmptyPot(bot, idealWindow);
+              if (freed.changed) bot = freed.bot;
+            }
+            const targetWindow = getBestWindowForPlant(desired, sunState, targetPot.window, bot.pots);
             if (targetPot.window !== targetWindow) {
               const mRes = movePotToWindow(bot, targetPot.id, targetWindow);
               if (mRes.ok) bot = mRes.player;

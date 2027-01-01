@@ -1,4 +1,4 @@
-import { PLANTS, PLANT_ORDER, WINDOWS, WINDOW_META } from '../game/constants.js';
+import { MAX_POTS_PER_WINDOW, PLANTS, PLANT_ORDER, WINDOWS, WINDOW_META } from '../game/constants.js';
 import { computePotGrowthRate } from '../game/engine.js';
 import { PlantArt } from './PlantArt.jsx';
 
@@ -16,6 +16,7 @@ export function PotCard({
   sunState,
   isCloudy,
   pollinatedPlants,
+  windowCounts = {},
   onDragStart,
   onMovePot,
   onPlantSeed,
@@ -80,26 +81,37 @@ export function PotCard({
           )}
         </div>
         <div className="flex items-center gap-0.5 shrink-0" title="Move pot to window">
-          {WINDOWS.map((win) => (
-            <button
-              key={win}
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onMovePot(pot.id, win);
-              }}
-              className={`w-5 h-5 rounded-md text-[10px] font-extrabold transition cursor-pointer ${
-                pot.window === win
-                  ? 'bg-forest text-white'
-                  : sunState.windowLightLevels[win] === preferredLight && !isCloudy
-                    ? 'bg-amber-sun/35 text-amber-950 hover:bg-amber-sun/60'
-                    : 'bg-cream text-espresso/60 hover:bg-soil/15'
-              }`}
-              title={`Move to ${WINDOW_META[win].label}`}
-            >
-              {WINDOW_META[win].short}
-            </button>
-          ))}
+          {WINDOWS.map((win) => {
+            const isWinFull =
+              pot.window !== win && (windowCounts[win] || 0) >= MAX_POTS_PER_WINDOW;
+            return (
+              <button
+                key={win}
+                type="button"
+                disabled={isWinFull}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onMovePot(pot.id, win);
+                }}
+                className={`w-5 h-5 rounded-md text-[10px] font-extrabold transition ${
+                  pot.window === win
+                    ? 'bg-forest text-white cursor-pointer'
+                    : isWinFull
+                      ? 'bg-cream/60 text-espresso/30 cursor-not-allowed'
+                      : sunState.windowLightLevels[win] === preferredLight && !isCloudy
+                        ? 'bg-amber-sun/35 text-amber-950 hover:bg-amber-sun/60 cursor-pointer'
+                        : 'bg-cream text-espresso/60 hover:bg-soil/15 cursor-pointer'
+                }`}
+                title={
+                  isWinFull
+                    ? `${WINDOW_META[win].label} (Full — max ${MAX_POTS_PER_WINDOW} pots)`
+                    : `Move to ${WINDOW_META[win].label}`
+                }
+              >
+                {WINDOW_META[win].short}
+              </button>
+            );
+          })}
         </div>
       </div>
 

@@ -1,4 +1,4 @@
-import { formatGrowDuration, PHASES, PLANTS, PLANT_ORDER } from '../game/constants.js';
+import { formatGrowDuration, MAX_POTS_PER_WINDOW, PHASES, PLANTS, PLANT_ORDER } from '../game/constants.js';
 
 export function RulesModal({ open, onClose }) {
   if (!open) return null;
@@ -44,7 +44,7 @@ export function RulesModal({ open, onClose }) {
               <h3 className="font-bold text-forest mb-1">🌿 Core Care Loop</h3>
               <ul className="space-y-1 text-espresso/80">
                 <li><strong>Hydration:</strong> At 0%, plants wilt and stop growing.</li>
-                <li><strong>Sunlight:</strong> Drag pots (or tap E/S/W/N) to follow the sun.</li>
+                <li><strong>Sunlight:</strong> Drag pots (or tap E/S/W/N) to follow the sun (max {MAX_POTS_PER_WINDOW} pots per window).</li>
                 <li><strong>Pests:</strong> Click aphids away or use a 🐞 Ladybug Power-up.</li>
               </ul>
             </div>

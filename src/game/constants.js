@@ -23,6 +23,7 @@ export const DURATION_PRESETS = {
 export const STARTING_CREDITS = 50;
 export const STARTING_POTS = 3;
 export const MAX_POTS = 5;
+export const MAX_POTS_PER_WINDOW = 2;
 
 export const SHOP_REFRESH_INTERVAL_SEC = 60;
 export const POLLINATION_MULTIPLIER = 1.5;

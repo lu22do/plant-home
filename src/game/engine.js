@@ -8,6 +8,7 @@ import {
   LADYBUG_IMMUNITY_SEC,
   MATCH_DURATION_SEC,
   MAX_POTS,
+  MAX_POTS_PER_WINDOW,
   MAX_TRADE_PRICE,
   MIN_TRADE_PRICE,
   OVERWATER_DURATION_SEC,
@@ -20,6 +21,7 @@ import {
   SHOP_REFRESH_INTERVAL_SEC,
   STARTING_CREDITS,
   STARTING_POTS,
+  WINDOW_META,
   WINDOWS,
 } from './constants.js';
 
@@ -455,6 +457,14 @@ export function movePotToWindow(player, potId, targetWindow) {
   if (potIndex === -1) return { ok: false, error: 'Pot not found.' };
   if (player.pots[potIndex].window === targetWindow) return { ok: true, player: clonePlayer(player) };
 
+  const potsInTarget = player.pots.filter((p) => p.window === targetWindow).length;
+  if (potsInTarget >= MAX_POTS_PER_WINDOW) {
+    return {
+      ok: false,
+      error: `${WINDOW_META[targetWindow]?.label || targetWindow} is full (max ${MAX_POTS_PER_WINDOW} pots).`,
+    };
+  }
+
   const next = clonePlayer(player);
   next.pots[potIndex].window = targetWindow;
   return { ok: true, player: next };
@@ -564,7 +574,12 @@ export function buyFromShop(player, shop, itemId) {
   } else if (itemSpec.kind === 'item') {
     nextPlayer.items[itemSpec.inventoryKey] = (nextPlayer.items[itemSpec.inventoryKey] || 0) + 1;
   } else if (itemId === 'extra_pot') {
-    const newWindow = WINDOWS[nextPlayer.pots.length % WINDOWS.length];
+    const preferredWindow = WINDOWS[nextPlayer.pots.length % WINDOWS.length];
+    const countInWindow = (win) => nextPlayer.pots.filter((p) => p.window === win).length;
+    const newWindow =
+      countInWindow(preferredWindow) < MAX_POTS_PER_WINDOW
+        ? preferredWindow
+        : WINDOWS.find((win) => countInWindow(win) < MAX_POTS_PER_WINDOW) || preferredWindow;
     nextPlayer.pots.push(makeEmptyPot(`pot-${nextPlayer.pots.length + 1}`, newWindow));
   }
 
