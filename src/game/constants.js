@@ -29,6 +29,8 @@ export const POLLINATION_MULTIPLIER = 1.5;
 export const GOLDEN_HOUR_MULTIPLIER = 2.0;
 export const FERTILIZER_MULTIPLIER = 1.5;
 export const FERTILIZER_DURATION_SEC = 90;
+export const OVERWATER_DURATION_SEC = 20;
+export const OVERWATER_GROWTH_PENALTY = 0.25;
 export const LADYBUG_IMMUNITY_SEC = 90;
 export const CLOUDY_DAY_DURATION_SEC = 30;
 export const APHID_OUTBREAK_COUNT = 3;
@@ -104,7 +106,7 @@ export const PHASES = [
   },
 ];
 
-export const PLANT_ORDER = ['succulent', 'sunflower', 'ghost_orchid'];
+export const PLANT_ORDER = ['succulent', 'sunflower', 'zanzibar_gem', 'ghost_orchid'];
 
 export const PLANTS = {
   succulent: {
@@ -132,10 +134,10 @@ export const PLANTS = {
     id: 'sunflower',
     name: 'Sunflower',
     emoji: '🌻',
-    growTimeSec: 300,
-    points: 40,
+    growTimeSec: 240,
+    points: 32,
     seedCost: 25,
-    harvestCredits: 42,
+    harvestCredits: 40,
     difficulty: 'Medium',
     difficultyNote: 'Needs constant direct sunlight',
     hydrationDrainPerSec: 1.65,
@@ -148,6 +150,29 @@ export const PLANTS = {
     },
     aphidChanceWeight: 1.0,
     accent: '#D99B26',
+  },
+  zanzibar_gem: {
+    id: 'zanzibar_gem',
+    name: 'Zanzibar Gem',
+    emoji: '🌿',
+    growTimeSec: 360,
+    points: 80,
+    seedCost: 35,
+    harvestCredits: 60,
+    difficulty: 'Medium-High',
+    difficultyNote: 'Grows fastest in partial light; water only when fully dry (0%)',
+    hydrationDrainPerSec: 1.1,
+    optimalHydrationMin: 0,
+    waterOnlyWhenDry: true,
+    preferredLight: 'partial',
+    sunFactor: {
+      direct: 0.4,
+      partial: 1.0,
+      shade: 0.65,
+      cloudy: 0.1,
+    },
+    aphidChanceWeight: 0.85,
+    accent: '#2D6A4F',
   },
   ghost_orchid: {
     id: 'ghost_orchid',
@@ -189,7 +214,16 @@ export const SHOP_ITEMS = {
     name: 'Sunflower Seed',
     emoji: '🌻',
     cost: 25,
-    description: '1m 40s · 40 pts · Sun lover',
+    description: '1m 20s · 32 pts · Sun lover',
+  },
+  zanzibar_gem: {
+    id: 'zanzibar_gem',
+    kind: 'seed',
+    plantType: 'zanzibar_gem',
+    name: 'Zanzibar Gem Seed',
+    emoji: '🌿',
+    cost: 35,
+    description: '2m · 80 pts · Half light · Dry soil',
   },
   ghost_orchid: {
     id: 'ghost_orchid',

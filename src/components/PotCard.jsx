@@ -37,8 +37,14 @@ export function PotCard({
   const lightBadge = LIGHT_BADGE[rateInfo.lightLevel] || LIGHT_BADGE.shade;
   const ladybugRemaining = Math.max(0, Math.ceil((pot.ladybugUntil || 0) - elapsedSec));
   const fertRemaining = Math.max(0, Math.ceil((pot.fertilizerUntil || 0) - elapsedSec));
+  const overwaterRemaining = Math.max(0, Math.ceil((pot.overwateredUntil || 0) - elapsedSec));
+  const preferredLight = spec?.preferredLight || 'direct';
   const isReady = Boolean(pot.plantType && pot.growth >= 100);
-  const needsWater = Boolean(pot.plantType && !isReady && pot.hydration < 35);
+  const needsWater = Boolean(
+    pot.plantType &&
+      !isReady &&
+      (spec?.waterOnlyWhenDry ? pot.hydration <= 0 : pot.hydration < 35),
+  );
   const ownedSeeds = PLANT_ORDER.filter((type) => (player.seeds?.[type] || 0) > 0);
 
   return (
@@ -54,9 +60,11 @@ export function PotCard({
           ? 'bg-gradient-to-b from-amber-50 to-white border-amber-sun shadow-md'
           : rateInfo.wilted
             ? 'bg-stone-100/95 border-terracotta/60 shadow-sm'
-            : pot.aphids > 0
-              ? 'bg-lime-50/90 border-lime-500/70 shadow-sm'
-              : 'bg-white/92 border-soil/15 hover:border-forest/35 shadow-xs'
+            : overwaterRemaining > 0
+              ? 'bg-sky-50/90 border-sky-500/70 shadow-sm'
+              : pot.aphids > 0
+                ? 'bg-lime-50/90 border-lime-500/70 shadow-sm'
+                : 'bg-white/92 border-soil/15 hover:border-forest/35 shadow-xs'
       }`}
     >
       {/* Card Header: Plant title + quick window buttons */}
@@ -83,7 +91,7 @@ export function PotCard({
               className={`w-5 h-5 rounded-md text-[10px] font-extrabold transition cursor-pointer ${
                 pot.window === win
                   ? 'bg-forest text-white'
-                  : sunState.windowLightLevels[win] === 'direct' && !isCloudy
+                  : sunState.windowLightLevels[win] === preferredLight && !isCloudy
                     ? 'bg-amber-sun/35 text-amber-950 hover:bg-amber-sun/60'
                     : 'bg-cream text-espresso/60 hover:bg-soil/15'
               }`}
@@ -136,7 +144,17 @@ export function PotCard({
             )}
             {rateInfo.wilted && (
               <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-terracotta text-white">
-                WILTED!
+                {spec?.waterOnlyWhenDry ? 'DRY — WATER!' : 'WILTED!'}
+              </span>
+            )}
+            {overwaterRemaining > 0 && !isReady && (
+              <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded-full bg-sky-700 text-white">
+                💧 Overwatered {overwaterRemaining}s
+              </span>
+            )}
+            {spec?.preferredLight === 'partial' && rateInfo.lightLevel === 'direct' && !isReady && (
+              <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-orange-100 text-orange-800 border border-orange-300">
+                ☀️ Too Bright
               </span>
             )}
             {rateInfo.multipliers.lowHydrationPenalty && !rateInfo.wilted && !isReady && (
@@ -218,7 +236,7 @@ export function PotCard({
                 className={`h-full rounded-full transition-all duration-200 ${
                   pot.hydration <= 0
                     ? 'bg-terracotta'
-                    : pot.hydration < 35
+                    : !spec?.waterOnlyWhenDry && pot.hydration < 35
                       ? 'bg-orange-400'
                       : 'bg-sky-500'
                 }`}
@@ -241,6 +259,11 @@ export function PotCard({
               <button
                 type="button"
                 onClick={() => onWaterPot(pot.id)}
+                title={
+                  spec?.waterOnlyWhenDry && pot.hydration > 0
+                    ? 'Wait until 0% hydration before watering Zanzibar Gem'
+                    : undefined
+                }
                 className={`flex-1 min-w-[70px] rounded-xl text-xs font-bold py-1.5 px-2 transition cursor-pointer ${
                   needsWater || rateInfo.wilted
                     ? 'bg-sky-600 text-white hover:bg-sky-500 animate-pulse'

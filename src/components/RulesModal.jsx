@@ -72,7 +72,12 @@ export function RulesModal({ open, onClose }) {
                           {p.emoji} {p.name}
                         </td>
                         <td className="px-3 py-2">{formatGrowDuration(p.growTimeSec)}</td>
-                        <td className="px-3 py-2 text-espresso/75">{p.difficulty}</td>
+                        <td className="px-3 py-2 text-espresso/75">
+                          <div>{p.difficulty}</div>
+                          {p.difficultyNote && (
+                            <div className="text-[11px] text-espresso/60">{p.difficultyNote}</div>
+                          )}
+                        </td>
                         <td className="px-3 py-2 text-espresso/75">
                           {p.seedCost}c / +{p.harvestCredits}c
                         </td>

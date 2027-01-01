@@ -156,7 +156,7 @@ export function Lobby({
           </div>
 
           {/* Plant Tier Preview */}
-          <div className="relative mt-6 grid grid-cols-3 gap-2.5">
+          <div className="relative mt-6 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
             {PLANT_ORDER.map((id) => {
               const p = PLANTS[id];
               return (

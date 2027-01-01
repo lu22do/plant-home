@@ -7,10 +7,14 @@ import {
   MATCH_DURATION_SEC,
   MATCH_SPEED_SCALE,
   MAX_POTS,
+  OVERWATER_DURATION_SEC,
+  OVERWATER_GROWTH_PENALTY,
+  PLANT_ORDER,
   PLANTS,
   STARTING_CREDITS,
   STARTING_POTS,
 } from './constants.js';
+import { runBotTurn } from './bots.js';
 import {
   buyFromShop,
   buyTradeListing,
@@ -47,8 +51,9 @@ describe('Windowbox Wars core rules', () => {
   it('matches README plant tiers, grow times, and Bloom Points', () => {
     assert.equal(PLANTS.succulent.growTimeSec, 120);
     assert.equal(PLANTS.succulent.points, 10);
-    assert.equal(PLANTS.sunflower.growTimeSec, 300);
-    assert.equal(PLANTS.sunflower.points, 40);
+    assert.equal(PLANTS.sunflower.growTimeSec, 240);
+    assert.equal(PLANTS.sunflower.points, 32);
+    assert.equal(PLANTS.sunflower.harvestCredits, 40);
     assert.equal(PLANTS.ghost_orchid.growTimeSec, 480);
     assert.equal(PLANTS.ghost_orchid.points, 120);
   });
@@ -288,7 +293,7 @@ describe('Windowbox Wars core rules', () => {
     assert.equal(DURATION_PRESETS.standard.speedScale, MATCH_SPEED_SCALE);
 
     assert.equal(formatGrowDuration(PLANTS.succulent.growTimeSec), '40s');
-    assert.equal(formatGrowDuration(PLANTS.sunflower.growTimeSec), '1m 40s');
+    assert.equal(formatGrowDuration(PLANTS.sunflower.growTimeSec), '1m 20s');
     assert.equal(formatGrowDuration(PLANTS.ghost_orchid.growTimeSec), '2m 40s');
 
     let p = createInitialPlayer({ id: 'p1', name: 'Ludo' });
@@ -313,6 +318,121 @@ describe('Windowbox Wars core rules', () => {
 
     assert.equal(quickTick.player.pots[0].growth, standardTick.player.pots[0].growth);
     assert.equal(quickTick.player.pots[0].hydration, standardTick.player.pots[0].hydration);
-    assert.ok(Math.abs(quickTick.player.pots[0].growth - 10) < 0.001);
+    assert.ok(Math.abs(quickTick.player.pots[0].growth - 12.5) < 0.001);
+  });
+
+  it('supports Zanzibar Gem stats, half-light preference, and overwatering penalty', () => {
+    assert.ok(PLANT_ORDER.includes('zanzibar_gem'));
+    assert.equal(PLANTS.zanzibar_gem.points, 80);
+    assert.equal(formatGrowDuration(PLANTS.zanzibar_gem.growTimeSec), '2m');
+
+    let p = createInitialPlayer({ id: 'p1', name: 'Ludo' });
+    assert.equal(p.seeds.zanzibar_gem, 0);
+    assert.equal(p.harvested.zanzibar_gem, 0);
+
+    let p2 = createInitialPlayer({ id: 'p2', name: 'Fern' });
+    p.seeds.zanzibar_gem = 1;
+    p2.seeds.zanzibar_gem = 1;
+    p = plantSeed(p, 'pot-1', 'zanzibar_gem', 0).player;
+    p2 = plantSeed(p2, 'pot-1', 'zanzibar_gem', 0).player;
+
+    const pollinated = getActivePollinatedPlants({ p, p2 });
+    assert.equal(pollinated.zanzibar_gem, true);
+
+    // At elapsedSec 0: east = direct, south = partial, west = shade
+    const sunState = getSunState(0, MATCH_DURATION_SEC);
+    const directPot = { ...p.pots[0], window: 'east' };
+    const partialPot = { ...p.pots[0], window: 'south' };
+    const shadePot = { ...p.pots[0], window: 'west' };
+
+    const directRate = computePotGrowthRate(directPot, { elapsedSec: 0, sunState }).ratePerSec;
+    const partialRate = computePotGrowthRate(partialPot, { elapsedSec: 0, sunState }).ratePerSec;
+    const shadeRate = computePotGrowthRate(shadePot, { elapsedSec: 0, sunState }).ratePerSec;
+
+    assert.ok(partialRate > directRate);
+    assert.ok(partialRate > shadeRate);
+
+    // Watering while hydration > 0 triggers overwatering penalty
+    p = movePotToWindow(p, 'pot-1', 'south').player;
+    p.pots[0].hydration = 50;
+    const overwaterRes = waterPot(p, 'pot-1', 10);
+    assert.equal(overwaterRes.ok, true);
+    assert.equal(overwaterRes.overwatered, true);
+    assert.equal(overwaterRes.player.pots[0].overwateredUntil, 10 + OVERWATER_DURATION_SEC);
+    assert.equal(overwaterRes.player.pots[0].hydration, 100);
+
+    const penalizedRate = computePotGrowthRate(overwaterRes.player.pots[0], {
+      elapsedSec: 15,
+      sunState,
+    });
+    assert.equal(penalizedRate.multipliers.overwatered, true);
+    assert.ok(Math.abs(penalizedRate.ratePerSec / partialRate - OVERWATER_GROWTH_PENALTY) < 0.001);
+
+    const recoveredRate = computePotGrowthRate(overwaterRes.player.pots[0], {
+      elapsedSec: 10 + OVERWATER_DURATION_SEC,
+      sunState,
+    });
+    assert.equal(recoveredRate.multipliers.overwatered, false);
+    assert.ok(Math.abs(recoveredRate.ratePerSec - partialRate) < 0.001);
+
+    // Watering when fully dry (0%) does not trigger overwatering
+    let dryPlayer = {
+      ...overwaterRes.player,
+      pots: overwaterRes.player.pots.map((pot, idx) =>
+        idx === 0 ? { ...pot, hydration: 0, overwateredUntil: 0 } : pot,
+      ),
+    };
+    const safeWaterRes = waterPot(dryPlayer, 'pot-1', 40);
+    assert.equal(safeWaterRes.ok, true);
+    assert.equal(safeWaterRes.overwatered, false);
+    assert.equal(safeWaterRes.player.pots[0].overwateredUntil, 0);
+    assert.equal(safeWaterRes.player.pots[0].hydration, 100);
+
+    // Bot moves Zanzibar Gem to partial light and only waters at 0%
+    let bot = createInitialPlayer({ id: 'bot-1', name: 'Moss', isBot: true });
+    bot.seeds.zanzibar_gem = 1;
+    bot = plantSeed(bot, 'pot-1', 'zanzibar_gem', 0).player;
+    bot = movePotToWindow(bot, 'pot-1', 'east').player;
+    bot.pots[0].hydration = 20;
+
+    const botTurnDryWait = runBotTurn(
+      'bot-1',
+      {
+        elapsedSec: 0,
+        matchDurationSec: MATCH_DURATION_SEC,
+        speedScale: MATCH_SPEED_SCALE,
+        players: { 'bot-1': bot },
+        shop: createInitialShop({ elapsedSec: 0, matchDurationSec: MATCH_DURATION_SEC, rng: () => 0.5 }),
+        tradeMarket: [],
+        sabotageEnabled: false,
+      },
+      () => 0.99,
+    );
+    assert.equal(botTurnDryWait.changed, true);
+    const updatedBotPot = botTurnDryWait.bot.pots[0];
+    assert.ok(updatedBotPot.window === 'south' || updatedBotPot.window === 'north');
+    assert.equal(updatedBotPot.hydration, 20);
+    assert.equal(updatedBotPot.overwateredUntil, 0);
+
+    const dryBot = {
+      ...botTurnDryWait.bot,
+      pots: botTurnDryWait.bot.pots.map((pot, idx) => (idx === 0 ? { ...pot, hydration: 0 } : pot)),
+    };
+    const botTurnWater = runBotTurn(
+      'bot-1',
+      {
+        elapsedSec: 0,
+        matchDurationSec: MATCH_DURATION_SEC,
+        speedScale: MATCH_SPEED_SCALE,
+        players: { 'bot-1': dryBot },
+        shop: createInitialShop({ elapsedSec: 0, matchDurationSec: MATCH_DURATION_SEC, rng: () => 0.5 }),
+        tradeMarket: [],
+        sabotageEnabled: false,
+      },
+      () => 0.99,
+    );
+    assert.equal(botTurnWater.changed, true);
+    assert.equal(botTurnWater.bot.pots[0].hydration, 100);
+    assert.equal(botTurnWater.bot.pots[0].overwateredUntil, 0);
   });
 });

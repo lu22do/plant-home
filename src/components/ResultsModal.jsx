@@ -1,4 +1,4 @@
-import { PLANTS } from '../game/constants.js';
+import { PLANTS, PLANT_ORDER } from '../game/constants.js';
 
 export function ResultsModal({ standings, localPlayerId, onPlayAgain, onBackToLobby }) {
   if (!standings || standings.length === 0) return null;
@@ -45,10 +45,12 @@ export function ResultsModal({ standings, localPlayerId, onPlayAgain, onBackToLo
                       {isMe && <span className="ml-1.5 text-xs font-semibold text-forest">(You)</span>}
                       {p.isBot && <span className="ml-1.5 text-[11px] font-medium text-espresso/50">AI</span>}
                     </div>
-                    <div className="text-xs text-espresso/65 flex items-center gap-2 mt-0.5">
-                      <span>{PLANTS.succulent.emoji} {p.harvested?.succulent || 0}</span>
-                      <span>{PLANTS.sunflower.emoji} {p.harvested?.sunflower || 0}</span>
-                      <span>{PLANTS.ghost_orchid.emoji} {p.harvested?.ghost_orchid || 0}</span>
+                    <div className="text-xs text-espresso/65 flex items-center gap-2 mt-0.5 flex-wrap">
+                      {PLANT_ORDER.map((type) => (
+                        <span key={type}>
+                          {PLANTS[type].emoji} {p.harvested?.[type] || 0}
+                        </span>
+                      ))}
                       <span>· 💰 {p.credits}c</span>
                     </div>
                   </div>

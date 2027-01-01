@@ -3,6 +3,7 @@ import {
   MATCH_SPEED_SCALE,
   PLANTS,
   PLANT_ORDER,
+  WINDOWS,
 } from './constants.js';
 import {
   buyFromShop,
@@ -19,12 +20,36 @@ import {
   waterPot,
 } from './engine.js';
 
+function getBestWindowForPlant(plantType, sunState, currentWindow) {
+  if (sunState.isGoldenHour || sunState.activeWindow === 'all') {
+    return currentWindow;
+  }
+  const spec = PLANTS[plantType];
+  if (!spec) return sunState.activeWindow;
+
+  const currentFactor = spec.sunFactor[sunState.windowLightLevels[currentWindow]] ?? 0;
+  let bestWindow = currentWindow;
+  let bestFactor = currentFactor;
+
+  for (const win of WINDOWS) {
+    const factor = spec.sunFactor[sunState.windowLightLevels[win]] ?? 0;
+    if (factor > bestFactor) {
+      bestFactor = factor;
+      bestWindow = win;
+    }
+  }
+  return bestWindow;
+}
+
 function chooseBestSeedToBuy(remainingSimSec, credits) {
   // Prefer high-tier seeds only if enough time remains to finish them (with small buffer)
   if (remainingSimSec >= 330 && credits >= PLANTS.ghost_orchid.seedCost) {
     return 'ghost_orchid';
   }
-  if (remainingSimSec >= 180 && credits >= PLANTS.sunflower.seedCost) {
+  if (remainingSimSec >= 240 && credits >= PLANTS.zanzibar_gem.seedCost) {
+    return 'zanzibar_gem';
+  }
+  if (remainingSimSec >= 145 && credits >= PLANTS.sunflower.seedCost) {
     return 'sunflower';
   }
   if (remainingSimSec >= 55 && credits >= PLANTS.succulent.seedCost) {
@@ -79,9 +104,11 @@ export function runBotTurn(botId, state, rng = Math.random) {
   for (const pot of bot.pots) {
     if (!pot.plantType) continue;
     const spec = PLANTS[pot.plantType];
-    const thirstThreshold = Math.max(35, (spec.optimalHydrationMin || 0) + 12);
-    if (pot.hydration < thirstThreshold) {
-      const res = waterPot(bot, pot.id);
+    const shouldWater = spec.waterOnlyWhenDry
+      ? pot.hydration <= 0
+      : pot.hydration < Math.max(35, (spec.optimalHydrationMin || 0) + 12);
+    if (shouldWater) {
+      const res = waterPot(bot, pot.id, elapsedSec);
       if (res.ok) {
         bot = res.player;
         changed = true;
@@ -109,11 +136,13 @@ export function runBotTurn(botId, state, rng = Math.random) {
     }
   }
 
-  // 3. Move growing pots into the sunlit window (skip during Golden Hour where all windows are direct)
+  // 3. Move growing pots into their optimal window (skip during Golden Hour where all windows are direct)
   if (!sunState.isGoldenHour && sunState.activeWindow !== 'all') {
     for (const pot of bot.pots) {
-      if (pot.plantType && pot.window !== sunState.activeWindow) {
-        const res = movePotToWindow(bot, pot.id, sunState.activeWindow);
+      if (!pot.plantType) continue;
+      const targetWindow = getBestWindowForPlant(pot.plantType, sunState, pot.window);
+      if (pot.window !== targetWindow) {
+        const res = movePotToWindow(bot, pot.id, targetWindow);
         if (res.ok) {
           bot = res.player;
           changed = true;
@@ -131,8 +160,9 @@ export function runBotTurn(botId, state, rng = Math.random) {
     if (res.ok) {
       bot = res.player;
       changed = true;
-      if (!sunState.isGoldenHour && sunState.activeWindow !== 'all' && pot.window !== sunState.activeWindow) {
-        const moveRes = movePotToWindow(bot, pot.id, sunState.activeWindow);
+      const targetWindow = getBestWindowForPlant(ownedSeed, sunState, pot.window);
+      if (pot.window !== targetWindow) {
+        const moveRes = movePotToWindow(bot, pot.id, targetWindow);
         if (moveRes.ok) bot = moveRes.player;
       }
     }
@@ -169,8 +199,9 @@ export function runBotTurn(botId, state, rng = Math.random) {
           const pRes = plantSeed(bot, targetPot.id, desired, elapsedSec);
           if (pRes.ok) {
             bot = pRes.player;
-            if (!sunState.isGoldenHour && sunState.activeWindow !== 'all') {
-              const mRes = movePotToWindow(bot, targetPot.id, sunState.activeWindow);
+            const targetWindow = getBestWindowForPlant(desired, sunState, targetPot.window);
+            if (targetPot.window !== targetWindow) {
+              const mRes = movePotToWindow(bot, targetPot.id, targetWindow);
               if (mRes.ok) bot = mRes.player;
             }
           }

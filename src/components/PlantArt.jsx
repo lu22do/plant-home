@@ -41,6 +41,7 @@ export function PlantArt({
         {/* Plant graphics */}
         {plantType === 'succulent' && <SucculentStage stage={stage} wilted={wilted} />}
         {plantType === 'sunflower' && <SunflowerStage stage={stage} wilted={wilted} />}
+        {plantType === 'zanzibar_gem' && <ZanzibarGemStage stage={stage} wilted={wilted} />}
         {plantType === 'ghost_orchid' && <GhostOrchidStage stage={stage} wilted={wilted} />}
 
         {/* Empty pot soft shadow */}
@@ -221,6 +222,67 @@ function SunflowerStage({ stage, wilted }) {
           <circle cx="1" cy="3" r="1.4" fill="#8A5A3A" />
           <circle cx="-4" cy="3" r="1.2" fill="#8A5A3A" />
         </g>
+      )}
+    </g>
+  );
+}
+
+function ZanzibarGemStage({ stage, wilted }) {
+  const stem = wilted ? '#6C7D6B' : '#24523A';
+  const leafDark = wilted ? '#7A8A76' : '#1E563B';
+  const leafMid = wilted ? '#8E9E89' : '#2F7D57';
+  const leafGloss = wilted ? '#AAB5A6' : '#5FB586';
+
+  const renderFrond = (x0, y0, cx, cy, x1, y1, leafletCount, leafScale = 1) => {
+    const pairs = Array.from({ length: leafletCount }).map((_, idx) => {
+      const t = (idx + 1) / (leafletCount + 0.8);
+      const inv = 1 - t;
+      const bx = inv * inv * x0 + 2 * inv * t * cx + t * t * x1;
+      const by = inv * inv * y0 + 2 * inv * t * cy + t * t * y1;
+      const dx = 2 * inv * (cx - x0) + 2 * t * (x1 - cx);
+      const dy = 2 * inv * (cy - y0) + 2 * t * (y1 - cy);
+      const angleDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const rx = 6.2 * leafScale;
+      const ry = 3.1 * leafScale;
+      return (
+        <g key={idx} transform={`translate(${bx.toFixed(1)}, ${by.toFixed(1)}) rotate(${angleDeg.toFixed(1)})`}>
+          <ellipse cx="0" cy={(-ry * 1.15).toFixed(1)} rx={rx} ry={ry} transform="rotate(-28)" fill={idx % 2 === 0 ? leafDark : leafMid} />
+          <ellipse cx="0" cy={(ry * 1.15).toFixed(1)} rx={rx} ry={ry} transform="rotate(28)" fill={leafMid} />
+          {stage >= 4 && (
+            <ellipse cx="1.2" cy={(-ry * 1.25).toFixed(1)} rx={rx * 0.42} ry={ry * 0.25} transform="rotate(-28)" fill={leafGloss} opacity="0.7" />
+          )}
+        </g>
+      );
+    });
+
+    return (
+      <g>
+        <path d={`M${x0} ${y0} Q${cx} ${cy} ${x1} ${y1}`} stroke={stem} strokeWidth={stage >= 3 ? 2.8 : 2.3} fill="none" strokeLinecap="round" />
+        {pairs}
+        <ellipse cx={x1} cy={y1} rx={3.6 * leafScale} ry={2.4 * leafScale} fill={leafGloss} stroke={stem} strokeWidth="0.7" />
+      </g>
+    );
+  };
+
+  if (stage === 1) {
+    return <g>{renderFrond(60, 70, 58, 56, 60, 46, 2, 0.78)}</g>;
+  }
+
+  return (
+    <g transform={wilted ? 'translate(0,4) rotate(5 60 70)' : undefined}>
+      {renderFrond(58, 70, 46, 52, 39, 32, stage >= 3 ? 4 : 3, stage >= 3 ? 0.95 : 0.85)}
+      {renderFrond(62, 70, 72, 50, 78, 30, stage >= 3 ? 4 : 3, stage >= 3 ? 0.95 : 0.85)}
+      {stage >= 3 && renderFrond(60, 70, 59, 44, 60, 20, 4, 1.02)}
+      {stage === 4 && (
+        <>
+          {renderFrond(56, 70, 40, 58, 28, 44, 3, 0.82)}
+          {renderFrond(64, 70, 80, 58, 92, 43, 3, 0.82)}
+          {/* Subtle golden-cream spathe bloom at the base */}
+          <g transform="translate(60, 62)">
+            <ellipse cx="0" cy="-3" rx="4.5" ry="7.5" fill="#EDE4C7" stroke="#9C8F66" strokeWidth="1" />
+            <ellipse cx="0" cy="-3" rx="2" ry="5.5" fill="#D9B959" />
+          </g>
+        </>
       )}
     </g>
   );

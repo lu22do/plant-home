@@ -495,7 +495,10 @@ export default function App() {
       }
 
       if (sound) playSound(sound, muted);
-      if (toastMsg) showToast(typeof toastMsg === 'function' ? toastMsg(res) : toastMsg, toastTone);
+      if (toastMsg) {
+        const resolvedToast = typeof toastMsg === 'function' ? toastMsg(res) : toastMsg;
+        if (resolvedToast) showToast(resolvedToast, toastTone);
+      }
 
       setGame((prev) => {
         if (!prev) return prev;
@@ -530,7 +533,14 @@ export default function App() {
   };
 
   const handleWaterPot = (potId) => {
-    updateLocalPlayer((p) => waterPot(p, potId), { sound: 'water' });
+    updateLocalPlayer((p, cur) => waterPot(p, potId, cur.elapsedSec), {
+      sound: 'water',
+      toastTone: 'error',
+      toastMsg: (res) =>
+        res.overwatered
+          ? '💧 Overwatered! Wait until Zanzibar Gem reaches 0% water first.'
+          : null,
+    });
   };
 
   const handleSwatAphid = (potId) => {

@@ -10,6 +10,8 @@ import {
   MAX_POTS,
   MAX_TRADE_PRICE,
   MIN_TRADE_PRICE,
+  OVERWATER_DURATION_SEC,
+  OVERWATER_GROWTH_PENALTY,
   PHASES,
   PLANTS,
   PLANT_ORDER,
@@ -41,6 +43,7 @@ function makeEmptyPot(id, windowId) {
     aphids: 0,
     fertilizerUntil: 0,
     ladybugUntil: 0,
+    overwateredUntil: 0,
     plantedAtSec: null,
   };
 }
@@ -116,11 +119,7 @@ export function getSunState(elapsedSec, matchDurationSec = MATCH_DURATION_SEC) {
 }
 
 export function getActivePollinatedPlants(players) {
-  const counts = {
-    succulent: 0,
-    sunflower: 0,
-    ghost_orchid: 0,
-  };
+  const counts = Object.fromEntries(PLANT_ORDER.map((type) => [type, 0]));
 
   Object.values(players || {}).forEach((player) => {
     if (!player || !Array.isArray(player.pots)) return;
@@ -136,9 +135,7 @@ export function getActivePollinatedPlants(players) {
   });
 
   return {
-    succulent: counts.succulent >= 2,
-    sunflower: counts.sunflower >= 2,
-    ghost_orchid: counts.ghost_orchid >= 2,
+    ...Object.fromEntries(PLANT_ORDER.map((type) => [type, counts[type] >= 2])),
     counts,
   };
 }
@@ -163,6 +160,7 @@ export function generateShopStock(
   if (phase.id === 'sprout') {
     pushItem('succulent', randomInt(4, 6, rng));
     pushItem('sunflower', randomInt(2, 4, rng));
+    pushItem('zanzibar_gem', randomInt(1, 3, rng));
     if (rng() < 0.75) pushItem('ghost_orchid', randomInt(1, 2, rng));
     pushItem('fertilizer', randomInt(2, 3, rng));
     pushItem('ladybug', randomInt(2, 3, rng));
@@ -170,6 +168,7 @@ export function generateShopStock(
   } else if (phase.id === 'growth') {
     pushItem('succulent', randomInt(2, 5, rng));
     pushItem('sunflower', randomInt(2, 4, rng));
+    pushItem('zanzibar_gem', randomInt(1, 3, rng));
     pushItem('ghost_orchid', randomInt(1, 3, rng));
     pushItem('fertilizer', randomInt(2, 4, rng));
     pushItem('ladybug', randomInt(2, 3, rng));
@@ -177,6 +176,7 @@ export function generateShopStock(
   } else if (phase.id === 'bloom') {
     pushItem('succulent', randomInt(3, 5, rng));
     pushItem('sunflower', randomInt(2, 4, rng));
+    pushItem('zanzibar_gem', randomInt(1, 2, rng));
     pushItem('ghost_orchid', randomInt(1, 2, rng));
     pushItem('fertilizer', randomInt(2, 4, rng));
     pushItem('ladybug', randomInt(2, 3, rng));
@@ -185,6 +185,7 @@ export function generateShopStock(
     // Golden Hour: push fast crops & boosters
     pushItem('succulent', randomInt(4, 6, rng));
     pushItem('sunflower', randomInt(2, 4, rng));
+    pushItem('zanzibar_gem', randomInt(1, 2, rng));
     pushItem('fertilizer', randomInt(3, 5, rng));
     pushItem('ladybug', 2);
   }
@@ -229,21 +230,13 @@ export function createInitialPlayer({
     credits: STARTING_CREDITS,
     points: 0,
     pots,
-    seeds: {
-      succulent: 0,
-      sunflower: 0,
-      ghost_orchid: 0,
-    },
+    seeds: Object.fromEntries(PLANT_ORDER.map((type) => [type, 0])),
     items: {
       fertilizer: 0,
       ladybug: 0,
       cloudy_day: 0,
     },
-    harvested: {
-      succulent: 0,
-      sunflower: 0,
-      ghost_orchid: 0,
-    },
+    harvested: Object.fromEntries(PLANT_ORDER.map((type) => [type, 0])),
     cloudyUntil: 0,
     cloudyBy: null,
   };
@@ -270,6 +263,7 @@ export function computePotGrowthRate(
         fertilizer: false,
         aphids: false,
         lowHydrationPenalty: false,
+        overwatered: false,
         cloudy: isCloudy,
       },
       totalMultiplier: 0,
@@ -286,6 +280,7 @@ export function computePotGrowthRate(
   const hasPollination = Boolean(pollinatedPlants?.[pot.plantType]);
   const hasGoldenHour = Boolean(sunState?.isGoldenHour);
   const hasAphids = (pot.aphids || 0) > 0;
+  const isOverwatered = (pot.overwateredUntil || 0) > elapsedSec;
   const lowHydrationPenalty =
     spec.optimalHydrationMin > 0 && pot.hydration > 0 && pot.hydration < spec.optimalHydrationMin;
 
@@ -302,6 +297,7 @@ export function computePotGrowthRate(
         fertilizer: hasFertilizer,
         aphids: hasAphids,
         lowHydrationPenalty,
+        overwatered: isOverwatered,
         cloudy: isCloudy,
       },
       totalMultiplier: 0,
@@ -313,6 +309,7 @@ export function computePotGrowthRate(
   if (hasGoldenHour) totalMultiplier *= GOLDEN_HOUR_MULTIPLIER;
   if (hasFertilizer) totalMultiplier *= FERTILIZER_MULTIPLIER;
   if (hasAphids) totalMultiplier *= APHID_GROWTH_PENALTY;
+  if (isOverwatered) totalMultiplier *= OVERWATER_GROWTH_PENALTY;
   if (lowHydrationPenalty) totalMultiplier *= 0.35;
 
   return {
@@ -327,6 +324,7 @@ export function computePotGrowthRate(
       fertilizer: hasFertilizer,
       aphids: hasAphids,
       lowHydrationPenalty,
+      overwatered: isOverwatered,
       cloudy: isCloudy,
     },
     totalMultiplier,
@@ -375,7 +373,9 @@ export function tickPlayerPots(
     if (prevHydration > 0 && pot.hydration === 0) {
       events.push({
         type: 'wilt',
-        message: `${next.name}'s ${spec.name} wilted! Water it right away.`,
+        message: spec.waterOnlyWhenDry
+          ? `${next.name}'s ${spec.name} soil is fully dry — ready to water!`
+          : `${next.name}'s ${spec.name} wilted! Water it right away.`,
       });
     }
 
@@ -443,6 +443,7 @@ export function plantSeed(player, potId, plantType, elapsedSec = 0) {
     growth: 0,
     hydration: 100,
     aphids: 0,
+    overwateredUntil: 0,
     plantedAtSec: elapsedSec,
   };
   return { ok: true, player: next };
@@ -459,13 +460,21 @@ export function movePotToWindow(player, potId, targetWindow) {
   return { ok: true, player: next };
 }
 
-export function waterPot(player, potId) {
+export function waterPot(player, potId, elapsedSec = 0) {
   const potIndex = player.pots.findIndex((p) => p.id === potId);
   if (potIndex === -1) return { ok: false, error: 'Pot not found.' };
 
+  const pot = player.pots[potIndex];
+  const spec = pot.plantType ? PLANTS[pot.plantType] : null;
+  const isOverwatering = Boolean(spec?.waterOnlyWhenDry && pot.growth < 100 && pot.hydration > 0);
+
   const next = clonePlayer(player);
   next.pots[potIndex].hydration = 100;
-  return { ok: true, player: next };
+  if (isOverwatering) {
+    next.pots[potIndex].overwateredUntil =
+      Math.max(next.pots[potIndex].overwateredUntil || 0, elapsedSec) + OVERWATER_DURATION_SEC;
+  }
+  return { ok: true, player: next, overwatered: isOverwatering };
 }
 
 export function swatAphid(player, potId) {
