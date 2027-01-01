@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   CLOUDY_DAY_DURATION_SEC,
   MATCH_DURATION_SEC,
+  MAX_POTS,
   PLANTS,
   STARTING_CREDITS,
   STARTING_POTS,
@@ -21,6 +22,7 @@ import {
   getMatchPhase,
   getSunState,
   harvestPot,
+  mergeOnlineLocalPots,
   movePotToWindow,
   plantSeed,
   swatAphid,
@@ -233,5 +235,47 @@ describe('Windowbox Wars core rules', () => {
     const finalRes = finalizeMatch({ p1, p2 });
     assert.equal(finalRes.standings[0].id, 'p2');
     assert.equal(finalRes.standings[0].points, 10);
+  });
+
+  it('buys extra terracotta pots up to MAX_POTS and preserves them during online merges', () => {
+    const shop = {
+      items: [{ itemId: 'extra_pot', stock: 3, maxStock: 3 }],
+      lastRefreshCycle: 0,
+      refreshCount: 1,
+    };
+    let p = createInitialPlayer({ id: 'p1', name: 'Ludo' });
+    p.credits = 200;
+
+    const first = buyFromShop(p, shop, 'extra_pot');
+    assert.equal(first.ok, true);
+    assert.equal(first.player.pots.length, 4);
+    assert.equal(first.player.pots[3].window, 'north');
+    assert.equal(first.player.credits, 155);
+
+    const second = buyFromShop(first.player, first.shop, 'extra_pot');
+    assert.equal(second.ok, true);
+    assert.equal(second.player.pots.length, MAX_POTS);
+    assert.equal(second.player.pots[4].window, 'east');
+    assert.equal(second.player.credits, 110);
+
+    const third = buyFromShop(second.player, second.shop, 'extra_pot');
+    assert.equal(third.ok, false);
+
+    // Local fresher growth/hydration is kept while remote newly added pot-4 is preserved
+    const prevLocalPots = p.pots.map((pot, idx) =>
+      idx === 0 ? { ...pot, plantType: 'succulent', growth: 42, hydration: 73 } : pot,
+    );
+    const mergedFromRemote = mergeOnlineLocalPots(prevLocalPots, first.player.pots);
+    assert.equal(mergedFromRemote.length, 4);
+    assert.equal(mergedFromRemote[0].growth, 42);
+    assert.equal(mergedFromRemote[0].hydration, 73);
+    assert.equal(mergedFromRemote[3].id, 'pot-4');
+    assert.equal(mergedFromRemote[3].window, 'north');
+
+    // Local newly added pot-5 is also preserved when remote snapshot lags behind
+    const mergedWithLaggingRemote = mergeOnlineLocalPots(second.player.pots, first.player.pots);
+    assert.equal(mergedWithLaggingRemote.length, 5);
+    assert.equal(mergedWithLaggingRemote[4].id, 'pot-5');
+    assert.equal(mergedWithLaggingRemote[4].window, 'east');
   });
 });

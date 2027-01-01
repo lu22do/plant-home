@@ -11,6 +11,7 @@ import {
   PLANTS,
   SHOP_ITEMS,
   SHOP_REFRESH_INTERVAL_SEC,
+  WINDOW_META,
 } from './game/constants.js';
 import {
   buyFromShop,
@@ -25,6 +26,7 @@ import {
   getSunState,
   harvestPot,
   isPlayerCloudy,
+  mergeOnlineLocalPots,
   movePotToWindow,
   plantSeed,
   swatAphid,
@@ -143,7 +145,7 @@ export default function App() {
               if (prevLocal && remoteLocal) {
                 mergedPlayers[onlinePlayerId] = {
                   ...remoteLocal,
-                  pots: prevLocal.pots,
+                  pots: mergeOnlineLocalPots(prevLocal.pots, remoteLocal.pots),
                 };
               }
             }
@@ -581,7 +583,32 @@ export default function App() {
         return;
       }
       playSound('buy', muted);
-      showToast(`Bought ${spec.emoji} ${spec.name}!`);
+      if (itemId === 'extra_pot') {
+        const addedPot = res.player.pots[res.player.pots.length - 1];
+        const winLabel = addedPot ? WINDOW_META[addedPot.window]?.label : null;
+        showToast(
+          winLabel
+            ? `Bought ${spec.emoji} ${spec.name}! Added to ${winLabel}.`
+            : `Bought ${spec.emoji} ${spec.name}!`,
+        );
+      } else {
+        showToast(`Bought ${spec.emoji} ${spec.name}!`);
+      }
+      setGame((prev) => {
+        if (!prev || prev.status !== 'playing') return prev;
+        const prevLocal = prev.players?.[myId];
+        const mergedLocal = prevLocal
+          ? {
+              ...res.player,
+              pots: mergeOnlineLocalPots(prevLocal.pots, res.player.pots),
+            }
+          : res.player;
+        return {
+          ...prev,
+          players: { ...prev.players, [myId]: mergedLocal },
+          shop: res.shop,
+        };
+      });
       return;
     }
 
@@ -591,7 +618,17 @@ export default function App() {
       return;
     }
     playSound('buy', muted);
-    showToast(`Bought ${spec.emoji} ${spec.name}!`);
+    if (itemId === 'extra_pot') {
+      const addedPot = res.player.pots[res.player.pots.length - 1];
+      const winLabel = addedPot ? WINDOW_META[addedPot.window]?.label : null;
+      showToast(
+        winLabel
+          ? `Bought ${spec.emoji} ${spec.name}! Added to ${winLabel}.`
+          : `Bought ${spec.emoji} ${spec.name}!`,
+      );
+    } else {
+      showToast(`Bought ${spec.emoji} ${spec.name}!`);
+    }
     setGame((prev) => ({
       ...prev,
       players: { ...prev.players, [myId]: res.player },

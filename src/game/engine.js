@@ -675,3 +675,15 @@ export function finalizeMatch(players) {
 
   return { players: nextPlayers, standings };
 }
+
+export function mergeOnlineLocalPots(prevPots = [], remotePots = []) {
+  const prevById = new Map(prevPots.map((pot) => [pot.id, pot]));
+  const remoteIds = new Set(remotePots.map((pot) => pot.id));
+  const merged = remotePots.map((pot) => prevById.get(pot.id) || { ...pot });
+  prevPots.forEach((pot) => {
+    if (!remoteIds.has(pot.id)) {
+      merged.push(pot);
+    }
+  });
+  return merged;
+}
