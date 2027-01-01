@@ -8,6 +8,7 @@ import { WindowboxGrid } from './components/WindowboxGrid.jsx';
 import { runBotTurn } from './game/bots.js';
 import {
   AVATAR_COLORS,
+  MATCH_SPEED_SCALE,
   PLANTS,
   SHOP_ITEMS,
   SHOP_REFRESH_INTERVAL_SEC,
@@ -158,7 +159,7 @@ export default function App() {
               localPlayerId: onlinePlayerId,
               durationPreset: remote.durationPreset,
               matchDurationSec: remote.matchDurationSec,
-              speedScale: remote.speedScale || 1,
+              speedScale: remote.speedScale ?? MATCH_SPEED_SCALE,
               sabotageEnabled: Boolean(remote.sabotageEnabled),
               startedAtMs: remote.startedAtMs,
               elapsedSec,

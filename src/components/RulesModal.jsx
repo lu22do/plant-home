@@ -1,4 +1,4 @@
-import { PHASES, PLANTS, PLANT_ORDER } from '../game/constants.js';
+import { formatGrowDuration, PHASES, PLANTS, PLANT_ORDER } from '../game/constants.js';
 
 export function RulesModal({ open, onClose }) {
   if (!open) return null;
@@ -71,7 +71,7 @@ export function RulesModal({ open, onClose }) {
                         <td className="px-3 py-2 font-semibold whitespace-nowrap">
                           {p.emoji} {p.name}
                         </td>
-                        <td className="px-3 py-2">{p.growTimeSec / 60} min</td>
+                        <td className="px-3 py-2">{formatGrowDuration(p.growTimeSec)}</td>
                         <td className="px-3 py-2 text-espresso/75">{p.difficulty}</td>
                         <td className="px-3 py-2 text-espresso/75">
                           {p.seedCost}c / +{p.harvestCredits}c

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AVATAR_COLORS, DURATION_PRESETS, PLANTS, PLANT_ORDER } from '../game/constants.js';
+import { AVATAR_COLORS, DURATION_PRESETS, formatGrowDuration, PLANTS, PLANT_ORDER } from '../game/constants.js';
 import { isFirebaseConfigured } from '../firebase.js';
 
 export function Lobby({
@@ -164,7 +164,7 @@ export function Lobby({
                   <div className="text-2xl mb-1">{p.emoji}</div>
                   <div className="text-xs font-extrabold">{p.name}</div>
                   <div className="text-[11px] text-amber-sun font-bold">{p.points} pts</div>
-                  <div className="text-[10px] text-linen/70">{p.growTimeSec / 60} min</div>
+                  <div className="text-[10px] text-linen/70">{formatGrowDuration(p.growTimeSec)}</div>
                 </div>
               );
             })}

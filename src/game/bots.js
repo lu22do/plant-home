@@ -1,5 +1,6 @@
 import {
   MATCH_DURATION_SEC,
+  MATCH_SPEED_SCALE,
   PLANTS,
   PLANT_ORDER,
 } from './constants.js';
@@ -55,7 +56,7 @@ export function runBotTurn(botId, state, rng = Math.random) {
 
   const elapsedSec = state.elapsedSec || 0;
   const matchDurationSec = state.matchDurationSec || MATCH_DURATION_SEC;
-  const speedScale = state.speedScale || 1;
+  const speedScale = state.speedScale ?? MATCH_SPEED_SCALE;
   const remainingSimSec = Math.max(0, (matchDurationSec - elapsedSec) * speedScale);
   const sunState = getSunState(elapsedSec, matchDurationSec);
 

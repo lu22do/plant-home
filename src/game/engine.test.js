@@ -2,7 +2,10 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   CLOUDY_DAY_DURATION_SEC,
+  DURATION_PRESETS,
+  formatGrowDuration,
   MATCH_DURATION_SEC,
+  MATCH_SPEED_SCALE,
   MAX_POTS,
   PLANTS,
   STARTING_CREDITS,
@@ -277,5 +280,39 @@ describe('Windowbox Wars core rules', () => {
     assert.equal(mergedWithLaggingRemote.length, 5);
     assert.equal(mergedWithLaggingRemote[4].id, 'pot-5');
     assert.equal(mergedWithLaggingRemote[4].window, 'east');
+  });
+
+  it('uses the same 3x simulation speed for 5-min and 15-min presets', () => {
+    assert.equal(MATCH_SPEED_SCALE, 3);
+    assert.equal(DURATION_PRESETS.quick.speedScale, MATCH_SPEED_SCALE);
+    assert.equal(DURATION_PRESETS.standard.speedScale, MATCH_SPEED_SCALE);
+
+    assert.equal(formatGrowDuration(PLANTS.succulent.growTimeSec), '40s');
+    assert.equal(formatGrowDuration(PLANTS.sunflower.growTimeSec), '1m 40s');
+    assert.equal(formatGrowDuration(PLANTS.ghost_orchid.growTimeSec), '2m 40s');
+
+    let p = createInitialPlayer({ id: 'p1', name: 'Ludo' });
+    p.seeds.sunflower = 1;
+    p = plantSeed(p, 'pot-1', 'sunflower', 0).player;
+    p = movePotToWindow(p, 'pot-1', 'east').player;
+
+    const quickTick = tickPlayerPots(p, {
+      dtSec: 10,
+      elapsedSec: 0,
+      matchDurationSec: DURATION_PRESETS.quick.seconds,
+      speedScale: DURATION_PRESETS.quick.speedScale,
+      rng: () => 0.99,
+    });
+    const standardTick = tickPlayerPots(p, {
+      dtSec: 10,
+      elapsedSec: 0,
+      matchDurationSec: DURATION_PRESETS.standard.seconds,
+      speedScale: DURATION_PRESETS.standard.speedScale,
+      rng: () => 0.99,
+    });
+
+    assert.equal(quickTick.player.pots[0].growth, standardTick.player.pots[0].growth);
+    assert.equal(quickTick.player.pots[0].hydration, standardTick.player.pots[0].hydration);
+    assert.ok(Math.abs(quickTick.player.pots[0].growth - 10) < 0.001);
   });
 });

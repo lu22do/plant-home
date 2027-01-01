@@ -1,21 +1,22 @@
 export const MATCH_DURATION_SEC = 900; // 15 minutes official
+export const MATCH_SPEED_SCALE = 3;
 
 export const DURATION_PRESETS = {
   standard: {
     id: 'standard',
-    label: '15 Min (Official)',
+    label: '15 Min (Full)',
     shortLabel: '15 Min',
-    description: 'Full Windowbox Wars pacing',
+    description: 'Full-length match',
     seconds: 900,
-    speedScale: 1,
+    speedScale: MATCH_SPEED_SCALE,
   },
   quick: {
     id: 'quick',
-    label: '5 Min (Turbo 3×)',
+    label: '5 Min (Quick)',
     shortLabel: '5 Min',
-    description: '3× growth, hydration & shop pace',
+    description: 'Quick match',
     seconds: 300,
-    speedScale: 3,
+    speedScale: MATCH_SPEED_SCALE,
   },
 };
 
@@ -179,7 +180,7 @@ export const SHOP_ITEMS = {
     name: 'Succulent Seed',
     emoji: '🌵',
     cost: 10,
-    description: '2 min · 10 pts · Easy care',
+    description: '40s · 10 pts · Easy care',
   },
   sunflower: {
     id: 'sunflower',
@@ -188,7 +189,7 @@ export const SHOP_ITEMS = {
     name: 'Sunflower Seed',
     emoji: '🌻',
     cost: 25,
-    description: '5 min · 40 pts · Sun lover',
+    description: '1m 40s · 40 pts · Sun lover',
   },
   ghost_orchid: {
     id: 'ghost_orchid',
@@ -197,7 +198,7 @@ export const SHOP_ITEMS = {
     name: 'Ghost Orchid Seed',
     emoji: '🪷',
     cost: 50,
-    description: '8 min · 120 pts · High precision',
+    description: '2m 40s · 120 pts · High precision',
   },
   fertilizer: {
     id: 'fertilizer',
@@ -257,4 +258,12 @@ export function formatClock(seconds) {
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
+}
+
+export function formatGrowDuration(growTimeSec, speedScale = MATCH_SPEED_SCALE) {
+  const effectiveSec = Math.round(growTimeSec / speedScale);
+  if (effectiveSec < 60) return `${effectiveSec}s`;
+  const mins = Math.floor(effectiveSec / 60);
+  const secs = effectiveSec % 60;
+  return secs === 0 ? `${mins}m` : `${mins}m ${secs}s`;
 }

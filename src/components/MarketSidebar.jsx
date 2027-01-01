@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import {
   formatClock,
+  formatGrowDuration,
   MAX_POTS,
   MAX_TRADE_PRICE,
   MIN_TRADE_PRICE,
@@ -180,7 +181,7 @@ export function MarketSidebar({
                           {p.emoji} {p.name}
                         </div>
                         <div className="text-[10px] text-espresso/55">
-                          {p.growTimeSec / 60}m · {p.points} pts
+                          {formatGrowDuration(p.growTimeSec)} · {p.points} pts
                         </div>
                       </div>
                       <span className={`text-sm font-extrabold ${qty > 0 ? 'text-forest' : 'text-espresso/30'}`}>
