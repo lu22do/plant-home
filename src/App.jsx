@@ -16,10 +16,7 @@ import {
 } from './game/constants.js';
 import {
   buyFromShop,
-  buyTradeListing,
-  cancelTradeListing,
   castCloudyDay,
-  createTradeListing,
   finalizeMatch,
   generateShopStock,
   getActivePollinatedPlants,
@@ -46,10 +43,7 @@ import {
   subscribeOnlineRoom,
   syncOnlinePlayer,
   txBuyFromShop,
-  txBuyTradeListing,
-  txCancelTradeListing,
   txCastCloudyDay,
-  txCreateTradeListing,
   txFinishOnlineMatch,
   txRefreshOnlineShop,
 } from './services/gameSession.js';
@@ -165,7 +159,6 @@ export default function App() {
               elapsedSec,
               players: mergedPlayers,
               shop: remote.shop,
-              tradeMarket: remote.tradeMarket || [],
               feed: remote.feed || [],
               standings: remote.standings || null,
             };
@@ -211,14 +204,12 @@ export default function App() {
         const newEvents = [];
 
         Object.entries(current.players).forEach(([id, p]) => {
-          const hasListings = (current.tradeMarket || []).some((l) => l.sellerId === id);
           const ticked = tickPlayerPots(p, {
             dtSec,
             elapsedSec: nextElapsed,
             matchDurationSec: current.matchDurationSec,
             speedScale: current.speedScale,
             pollinatedPlants: pollinated,
-            hasActiveListings: hasListings,
           });
           nextPlayers[id] = ticked.player;
           ticked.events.forEach((ev) => {
@@ -229,7 +220,6 @@ export default function App() {
         });
 
         let nextShop = current.shop;
-        let nextMarket = current.tradeMarket || [];
 
         // Refresh shared Shop every 60s
         const cycle = Math.floor(nextElapsed / SHOP_REFRESH_INTERVAL_SEC);
@@ -251,7 +241,6 @@ export default function App() {
             elapsedSec: nextElapsed,
             players: nextPlayers,
             shop: nextShop,
-            tradeMarket: nextMarket,
           };
           Object.values(nextPlayers)
             .filter((p) => p.isBot)
@@ -260,7 +249,6 @@ export default function App() {
               if (turn.changed) {
                 nextPlayers[bot.id] = turn.bot;
                 nextShop = turn.shop;
-                nextMarket = turn.tradeMarket;
                 if (turn.updatedOthers) {
                   Object.entries(turn.updatedOthers).forEach(([oid, op]) => {
                     nextPlayers[oid] = op;
@@ -271,7 +259,6 @@ export default function App() {
                 });
                 workingState.players = nextPlayers;
                 workingState.shop = nextShop;
-                workingState.tradeMarket = nextMarket;
               }
             });
         }
@@ -286,7 +273,6 @@ export default function App() {
             elapsedSec: current.matchDurationSec,
             players: finished.players,
             shop: nextShop,
-            tradeMarket: nextMarket,
             standings: finished.standings,
             feed: pushFeed(current.feed, [
               ...newEvents,
@@ -301,7 +287,6 @@ export default function App() {
           elapsedSec: nextElapsed,
           players: nextPlayers,
           shop: nextShop,
-          tradeMarket: nextMarket,
           feed: pushFeed(current.feed, newEvents),
         });
       } else if (current.mode === 'online') {
@@ -310,14 +295,12 @@ export default function App() {
         if (!myPlayer) return;
 
         const pollinated = getActivePollinatedPlants(current.players);
-        const hasListings = (current.tradeMarket || []).some((l) => l.sellerId === myId);
         const myTick = tickPlayerPots(myPlayer, {
           dtSec,
           elapsedSec: nextElapsed,
           matchDurationSec: current.matchDurationSec,
           speedScale: current.speedScale,
           pollinatedPlants: pollinated,
-          hasActiveListings: hasListings,
         });
 
         const nextPlayers = {
@@ -647,110 +630,6 @@ export default function App() {
     }));
   };
 
-  const handleCreateListing = async (plantType, price) => {
-    const current = gameRef.current;
-    if (!current || current.status !== 'playing') return;
-    const myId = current.localPlayerId;
-
-    if (current.mode === 'online') {
-      const res = await txCreateTradeListing(current.roomCode, myId, plantType, price, current.players[myId]);
-      if (!res.ok) {
-        showToast(res.error, 'error');
-        return;
-      }
-      playSound('buy', muted);
-      showToast(`Listed ${PLANTS[plantType].name} seed for ${res.listing.price}c!`);
-      return;
-    }
-
-    const res = createTradeListing(current.players[myId], current.tradeMarket, plantType, price, Date.now());
-    if (!res.ok) {
-      showToast(res.error, 'error');
-      return;
-    }
-    playSound('buy', muted);
-    showToast(`Listed ${PLANTS[plantType].name} seed for ${res.listing.price}c!`);
-    setGame((prev) => ({
-      ...prev,
-      players: { ...prev.players, [myId]: res.player },
-      tradeMarket: res.tradeMarket,
-      feed: pushFeed(prev.feed, [
-        makeFeedItem('trade', `${res.player.name} listed a ${PLANTS[plantType].name} seed for ${res.listing.price}c.`),
-      ]),
-    }));
-  };
-
-  const handleBuyListing = async (listingId) => {
-    const current = gameRef.current;
-    if (!current || current.status !== 'playing') return;
-    const myId = current.localPlayerId;
-
-    if (current.mode === 'online') {
-      const res = await txBuyTradeListing(current.roomCode, myId, listingId, current.players[myId]);
-      if (!res.ok) {
-        showToast(res.error, 'error');
-        return;
-      }
-      playSound('buy', muted);
-      showToast(`Bought ${PLANTS[res.listing.plantType].name} seed!`);
-      return;
-    }
-
-    const listing = (current.tradeMarket || []).find((l) => l.id === listingId);
-    if (!listing) {
-      showToast('Listing is no longer available.', 'error');
-      return;
-    }
-    const res = buyTradeListing(
-      current.players[myId],
-      current.players[listing.sellerId],
-      current.tradeMarket,
-      listingId,
-    );
-    if (!res.ok) {
-      showToast(res.error, 'error');
-      return;
-    }
-    playSound('buy', muted);
-    showToast(`Bought ${PLANTS[listing.plantType].name} seed from ${res.seller.name}!`);
-    setGame((prev) => ({
-      ...prev,
-      players: {
-        ...prev.players,
-        [myId]: res.buyer,
-        [listing.sellerId]: res.seller,
-      },
-      tradeMarket: res.tradeMarket,
-      feed: pushFeed(prev.feed, [
-        makeFeedItem('trade', `${res.buyer.name} bought a ${PLANTS[listing.plantType].name} seed from ${res.seller.name}!`),
-      ]),
-    }));
-  };
-
-  const handleCancelListing = async (listingId) => {
-    const current = gameRef.current;
-    if (!current || current.status !== 'playing') return;
-    const myId = current.localPlayerId;
-
-    if (current.mode === 'online') {
-      const res = await txCancelTradeListing(current.roomCode, myId, listingId, current.players[myId]);
-      if (!res.ok) showToast(res.error, 'error');
-      return;
-    }
-
-    const res = cancelTradeListing(current.players[myId], current.tradeMarket, listingId);
-    if (!res.ok) {
-      showToast(res.error, 'error');
-      return;
-    }
-    showToast('Listing cancelled — seed returned to satchel.');
-    setGame((prev) => ({
-      ...prev,
-      players: { ...prev.players, [myId]: res.player },
-      tradeMarket: res.tradeMarket,
-    }));
-  };
-
   const handleCastCloudyDay = async (targetId) => {
     const current = gameRef.current;
     if (!current || current.status !== 'playing') return;
@@ -892,15 +771,11 @@ export default function App() {
           player={localPlayer}
           players={game.players}
           shop={game.shop}
-          tradeMarket={game.tradeMarket}
           feed={game.feed}
           elapsedSec={game.elapsedSec}
           sabotageEnabled={game.sabotageEnabled}
           pollinatedPlants={pollinatedPlants}
           onBuyShopItem={handleBuyShopItem}
-          onCreateListing={handleCreateListing}
-          onBuyListing={handleBuyListing}
-          onCancelListing={handleCancelListing}
           onCastCloudyDay={handleCastCloudyDay}
         />
       </main>

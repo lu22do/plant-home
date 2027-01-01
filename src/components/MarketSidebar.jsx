@@ -3,8 +3,6 @@ import {
   formatClock,
   formatGrowDuration,
   MAX_POTS,
-  MAX_TRADE_PRICE,
-  MIN_TRADE_PRICE,
   PLANTS,
   PLANT_ORDER,
   SHOP_ITEMS,
@@ -17,19 +15,13 @@ export function MarketSidebar({
   player,
   players,
   shop,
-  tradeMarket,
   feed,
   elapsedSec,
   sabotageEnabled,
   pollinatedPlants,
   onBuyShopItem,
-  onCreateListing,
-  onBuyListing,
-  onCancelListing,
   onCastCloudyDay,
 }) {
-  const [listPlantType, setListPlantType] = useState('succulent');
-  const [listPrice, setListPrice] = useState(14);
   const [cloudyTargetId, setCloudyTargetId] = useState('');
 
   const secUntilRefresh = Math.max(
@@ -49,24 +41,17 @@ export function MarketSidebar({
       : opponents[0]?.id || '';
 
   const totalSeeds = PLANT_ORDER.reduce((sum, type) => sum + (player.seeds?.[type] || 0), 0);
-  const activeTradeCount = (tradeMarket || []).length;
 
   const tabs = [
     { id: 'shop', label: 'Shop', emoji: '🏪' },
     { id: 'satchel', label: 'Satchel', emoji: '🎒', badge: totalSeeds + (player.items?.fertilizer || 0) + (player.items?.ladybug || 0) + (player.items?.cloudy_day || 0) },
-    { id: 'trade', label: 'Trade', emoji: '🤝', badge: activeTradeCount || undefined },
     { id: 'rivals', label: 'Rivals', emoji: '🏆' },
   ];
-
-  const handlePostListing = (e) => {
-    e.preventDefault();
-    onCreateListing(listPlantType, Number(listPrice));
-  };
 
   return (
     <aside className="rounded-3xl bg-white/88 border border-soil/15 shadow-sm flex flex-col overflow-hidden lg:sticky lg:top-[116px] lg:max-h-[calc(100vh-132px)]">
       {/* Tabs */}
-      <div className="grid grid-cols-4 gap-1 p-1.5 bg-cream border-b border-soil/10">
+      <div className="grid grid-cols-3 gap-1 p-1.5 bg-cream border-b border-soil/10">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -249,109 +234,6 @@ export function MarketSidebar({
                   </div>
                 )}
               </div>
-            </div>
-          </div>
-        )}
-
-        {/* TRADE MARKET TAB */}
-        {activeTab === 'trade' && (
-          <div className="space-y-3">
-            <form
-              onSubmit={handlePostListing}
-              className="rounded-2xl bg-cream/85 border border-soil/12 p-3 space-y-2"
-            >
-              <div className="text-xs font-extrabold text-forest">Sell a Seed to Rivals</div>
-              <div className="flex gap-1.5">
-                <select
-                  value={listPlantType}
-                  onChange={(e) => {
-                    const nextType = e.target.value;
-                    setListPlantType(nextType);
-                    setListPrice(PLANTS[nextType].seedCost + 4);
-                  }}
-                  className="flex-1 rounded-xl border border-soil/15 bg-white text-xs font-semibold px-2 py-1.5"
-                >
-                  {PLANT_ORDER.map((type) => (
-                    <option key={type} value={type}>
-                      {PLANTS[type].emoji} {PLANTS[type].name} (own {player.seeds?.[type] || 0})
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  min={MIN_TRADE_PRICE}
-                  max={MAX_TRADE_PRICE}
-                  value={listPrice}
-                  onChange={(e) => setListPrice(e.target.value)}
-                  className="w-16 rounded-xl border border-soil/15 bg-white text-xs font-bold px-2 py-1.5 text-center"
-                  aria-label="Sale price in credits"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={(player.seeds?.[listPlantType] || 0) < 1}
-                className={`w-full rounded-xl py-1.5 text-xs font-extrabold transition ${
-                  (player.seeds?.[listPlantType] || 0) < 1
-                    ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
-                    : 'bg-forest text-white hover:bg-forest-light cursor-pointer'
-                }`}
-              >
-                Post Listing ({listPrice}c)
-              </button>
-            </form>
-
-            <div className="space-y-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wider text-espresso/55">
-                Active Player Listings
-              </h3>
-              {(tradeMarket || []).length === 0 ? (
-                <div className="rounded-2xl border border-dashed border-soil/20 p-4 text-center text-xs text-espresso/55">
-                  No player listings yet. Post a spare seed when the Shop runs low!
-                </div>
-              ) : (
-                tradeMarket.map((listing) => {
-                  const spec = PLANTS[listing.plantType];
-                  const isMine = listing.sellerId === player.id;
-                  const cantAfford = player.credits < listing.price;
-                  return (
-                    <div
-                      key={listing.id}
-                      className="rounded-2xl border border-soil/12 bg-linen/70 p-2.5 flex items-center justify-between gap-2"
-                    >
-                      <div className="min-w-0">
-                        <div className="text-xs font-bold truncate">
-                          {spec.emoji} {spec.name}
-                        </div>
-                        <div className="text-[11px] text-espresso/60">
-                          Seller: {isMine ? 'You' : listing.sellerName}
-                        </div>
-                      </div>
-                      {isMine ? (
-                        <button
-                          type="button"
-                          onClick={() => onCancelListing(listing.id)}
-                          className="rounded-xl bg-cream border border-soil/15 text-xs font-bold px-2.5 py-1.5 hover:bg-terracotta/15 cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          disabled={cantAfford}
-                          onClick={() => onBuyListing(listing.id)}
-                          className={`rounded-xl text-xs font-extrabold px-3 py-1.5 ${
-                            cantAfford
-                              ? 'bg-stone-200 text-stone-500 cursor-not-allowed'
-                              : 'bg-forest text-white hover:bg-forest-light cursor-pointer'
-                          }`}
-                        >
-                          Buy {listing.price}c
-                        </button>
-                      )}
-                    </div>
-                  );
-                })
-              )}
             </div>
           </div>
         )}

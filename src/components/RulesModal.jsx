@@ -92,26 +92,20 @@ export function RulesModal({ open, onClose }) {
 
           <section>
             <h3 className="font-bold text-forest mb-2">⚡ Multiplayer Mechanics</h3>
-            <div className="grid sm:grid-cols-3 gap-2.5">
-              <div className="rounded-2xl bg-amber-sun/15 border border-amber-sun/35 p-3">
-                <div className="font-bold">🐝 Pollination</div>
-                <p className="text-xs text-espresso/80 mt-1">
-                  If 2+ players grow the same plant at the same time, both get <strong>1.5× speed</strong>.
-                </p>
+              <div className="grid sm:grid-cols-2 gap-2.5">
+                <div className="rounded-2xl bg-amber-sun/15 border border-amber-sun/35 p-3">
+                  <div className="font-bold">🐝 Pollination</div>
+                  <p className="text-xs text-espresso/80 mt-1">
+                    If 2+ players grow the same plant at the same time, both get <strong>1.5× speed</strong>.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-sky-100 border border-sky-300/70 p-3">
+                  <div className="font-bold">☁️ Cloudy Day</div>
+                  <p className="text-xs text-espresso/80 mt-1">
+                    Optional sabotage card that blocks an opponent’s sun for 30 seconds.
+                  </p>
+                </div>
               </div>
-              <div className="rounded-2xl bg-sage/20 border border-forest/20 p-3">
-                <div className="font-bold">🤝 Trade Market</div>
-                <p className="text-xs text-espresso/80 mt-1">
-                  List spare seeds for sale to rivals when the Shop runs low or is sold out.
-                </p>
-              </div>
-              <div className="rounded-2xl bg-sky-100 border border-sky-300/70 p-3">
-                <div className="font-bold">☁️ Cloudy Day</div>
-                <p className="text-xs text-espresso/80 mt-1">
-                  Optional sabotage card that blocks an opponent’s sun for 30 seconds.
-                </p>
-              </div>
-            </div>
           </section>
 
           <section>

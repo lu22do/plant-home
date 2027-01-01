@@ -151,7 +151,7 @@ export function Lobby({
 
             <p className="text-sm sm:text-base text-linen/85 leading-relaxed max-w-md">
               Shift your pots across East, South, West, and North windows as the sun moves.
-              Keep plants hydrated, swat aphids, trade seeds, and out-bloom your rivals!
+              Keep plants hydrated, swat aphids, and out-bloom your rivals!
             </p>
           </div>
 

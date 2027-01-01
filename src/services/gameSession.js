@@ -13,12 +13,9 @@ import {
 } from '../game/constants.js';
 import {
   buyFromShop,
-  buyTradeListing,
-  cancelTradeListing,
   castCloudyDay,
   createInitialPlayer,
   createInitialShop,
-  createTradeListing,
   finalizeMatch,
   generateShopStock,
 } from '../game/engine.js';
@@ -95,7 +92,6 @@ export function createLocalMatchState({
       matchDurationSec: preset.seconds,
       sabotageEnabled,
     }),
-    tradeMarket: [],
     feed: [
       makeFeedEntry('system', `Match started! ${count + 1} gardeners racing for Bloom Points.`),
     ],
@@ -145,7 +141,6 @@ export async function createOnlineRoom({
       matchDurationSec: preset.seconds,
       sabotageEnabled,
     }),
-    tradeMarket: [],
     feed: [makeFeedEntry('system', `${hostPlayer.name} opened room ${roomCode}.`)],
     standings: null,
   };
@@ -305,81 +300,6 @@ export async function txBuyFromShop(roomCode, playerId, itemId, latestLocalPlaye
     tx.update(roomRef, {
       [`players.${playerId}`]: res.player,
       shop: res.shop,
-    });
-    return res;
-  });
-}
-
-export async function txCreateTradeListing(roomCode, playerId, plantType, price, latestLocalPlayer) {
-  ensureFirebase();
-  const roomRef = doc(db, ROOMS_COLLECTION, roomCode);
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(roomRef);
-    if (!snap.exists()) return { ok: false, error: 'Room not found.' };
-    const data = snap.data();
-    const currentPlayer = latestLocalPlayer || data.players?.[playerId];
-    const res = createTradeListing(currentPlayer, data.tradeMarket || [], plantType, price, Date.now());
-    if (!res.ok) return res;
-
-    const nextFeed = trimFeed([
-      ...(data.feed || []),
-      makeFeedEntry('trade', `${currentPlayer.name} listed a ${plantType.replace('_', ' ')} seed for ${res.listing.price}c.`),
-    ]);
-
-    tx.update(roomRef, {
-      [`players.${playerId}`]: res.player,
-      tradeMarket: res.tradeMarket,
-      feed: nextFeed,
-    });
-    return res;
-  });
-}
-
-export async function txBuyTradeListing(roomCode, buyerId, listingId, latestBuyer) {
-  ensureFirebase();
-  const roomRef = doc(db, ROOMS_COLLECTION, roomCode);
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(roomRef);
-    if (!snap.exists()) return { ok: false, error: 'Room not found.' };
-    const data = snap.data();
-    const listing = (data.tradeMarket || []).find((l) => l.id === listingId);
-    if (!listing) return { ok: false, error: 'Listing already sold.' };
-    const buyer = latestBuyer || data.players?.[buyerId];
-    const seller = data.players?.[listing.sellerId];
-    if (!buyer || !seller) return { ok: false, error: 'Player unavailable.' };
-
-    const res = buyTradeListing(buyer, seller, data.tradeMarket || [], listingId);
-    if (!res.ok) return res;
-
-    const nextFeed = trimFeed([
-      ...(data.feed || []),
-      makeFeedEntry('trade', `${buyer.name} bought a ${listing.plantType.replace('_', ' ')} seed from ${seller.name}!`),
-    ]);
-
-    tx.update(roomRef, {
-      [`players.${buyerId}`]: res.buyer,
-      [`players.${listing.sellerId}`]: res.seller,
-      tradeMarket: res.tradeMarket,
-      feed: nextFeed,
-    });
-    return res;
-  });
-}
-
-export async function txCancelTradeListing(roomCode, playerId, listingId, latestLocalPlayer) {
-  ensureFirebase();
-  const roomRef = doc(db, ROOMS_COLLECTION, roomCode);
-  return runTransaction(db, async (tx) => {
-    const snap = await tx.get(roomRef);
-    if (!snap.exists()) return { ok: false, error: 'Room not found.' };
-    const data = snap.data();
-    const player = latestLocalPlayer || data.players?.[playerId];
-    const res = cancelTradeListing(player, data.tradeMarket || [], listingId);
-    if (!res.ok) return res;
-
-    tx.update(roomRef, {
-      [`players.${playerId}`]: res.player,
-      tradeMarket: res.tradeMarket,
     });
     return res;
   });

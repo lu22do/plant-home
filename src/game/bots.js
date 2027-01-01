@@ -8,9 +8,7 @@ import {
 } from './constants.js';
 import {
   buyFromShop,
-  buyTradeListing,
   castCloudyDay,
-  createTradeListing,
   getSunState,
   harvestPot,
   movePotToWindow,
@@ -99,7 +97,6 @@ export function runBotTurn(botId, state, rng = Math.random) {
     pots: originalBot.pots.map((p) => ({ ...p })),
   };
   let shop = state.shop;
-  let tradeMarket = [...(state.tradeMarket || [])];
   const updatedOthers = {};
   const events = [];
   let changed = false;
@@ -256,36 +253,13 @@ export function runBotTurn(botId, state, rng = Math.random) {
             }
           }
         }
-      } else {
-        // Fallback: check Trade Market for that seed if priced reasonably
-        const listing = tradeMarket.find(
-          (l) =>
-            l.sellerId !== bot.id &&
-            l.plantType === desired &&
-            l.price <= Math.round(PLANTS[desired].seedCost * 1.25) &&
-            bot.credits >= l.price,
-        );
-        if (listing && state.players[listing.sellerId]) {
-          const seller = updatedOthers[listing.sellerId] || state.players[listing.sellerId];
-          const tRes = buyTradeListing(bot, seller, tradeMarket, listing.id);
-          if (tRes.ok) {
-            bot = tRes.buyer;
-            updatedOthers[listing.sellerId] = tRes.seller;
-            tradeMarket = tRes.tradeMarket;
-            changed = true;
-            events.push({
-              type: 'trade',
-              message: `${bot.name} bought a ${PLANTS[listing.plantType].name} seed from ${seller.name}!`,
-            });
-          }
-        } else if (desired !== 'succulent') {
-          // Try Succulent as fallback
-          const fallbackRes = buyFromShop(bot, shop, 'succulent');
-          if (fallbackRes.ok) {
-            bot = fallbackRes.player;
-            shop = fallbackRes.shop;
-            changed = true;
-          }
+      } else if (desired !== 'succulent') {
+        // Try Succulent as fallback
+        const fallbackRes = buyFromShop(bot, shop, 'succulent');
+        if (fallbackRes.ok) {
+          bot = fallbackRes.player;
+          shop = fallbackRes.shop;
+          changed = true;
         }
       }
     }
@@ -347,31 +321,11 @@ export function runBotTurn(botId, state, rng = Math.random) {
     }
   }
 
-  // 8. Occasionally list a spare Succulent seed on the Trade Market
-  if (
-    rng() < 0.08 &&
-    (bot.seeds.succulent || 0) > 1 &&
-    tradeMarket.filter((l) => l.sellerId === bot.id).length === 0
-  ) {
-    const price = PLANTS.succulent.seedCost + 2;
-    const listRes = createTradeListing(bot, tradeMarket, 'succulent', price, Date.now());
-    if (listRes.ok) {
-      bot = listRes.player;
-      tradeMarket = listRes.tradeMarket;
-      changed = true;
-      events.push({
-        type: 'trade',
-        message: `${bot.name} listed a Succulent seed for ${price}c.`,
-      });
-    }
-  }
-
   if (!changed) return { changed: false };
   return {
     changed: true,
     bot,
     shop,
-    tradeMarket,
     updatedOthers,
     events,
   };

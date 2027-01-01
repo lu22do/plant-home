@@ -36,9 +36,6 @@ export const LADYBUG_IMMUNITY_SEC = 90;
 export const CLOUDY_DAY_DURATION_SEC = 30;
 export const APHID_OUTBREAK_COUNT = 3;
 export const APHID_GROWTH_PENALTY = 0.2;
-export const MIN_TRADE_PRICE = 5;
-export const MAX_TRADE_PRICE = 100;
-
 export const WINDOWS = ['east', 'south', 'west', 'north'];
 
 export const WINDOW_META = {

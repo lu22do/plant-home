@@ -18,13 +18,10 @@ import {
 import { runBotTurn } from './bots.js';
 import {
   buyFromShop,
-  buyTradeListing,
-  cancelTradeListing,
   castCloudyDay,
   computePotGrowthRate,
   createInitialPlayer,
   createInitialShop,
-  createTradeListing,
   finalizeMatch,
   getActivePollinatedPlants,
   getMatchPhase,
@@ -206,7 +203,7 @@ describe('Windowbox Wars core rules', () => {
     assert.equal(rate.ratePerSec, 0);
   });
 
-  it('supports Shop buying, Trade Market create/buy/cancel, and match finalization', () => {
+  it('supports Shop buying, harvesting, and match finalization', () => {
     const shop = createInitialShop({ elapsedSec: 0, matchDurationSec: MATCH_DURATION_SEC, sabotageEnabled: true, rng: () => 0.5 });
     let p1 = createInitialPlayer({ id: 'p1', name: 'Alice' });
     let p2 = createInitialPlayer({ id: 'p2', name: 'Bob' });
@@ -217,26 +214,8 @@ describe('Windowbox Wars core rules', () => {
     assert.equal(p1.credits, STARTING_CREDITS - PLANTS.succulent.seedCost);
     assert.equal(p1.seeds.succulent, 1);
 
-    const listRes = createTradeListing(p1, [], 'succulent', 14, 1000);
-    assert.equal(listRes.ok, true);
-    p1 = listRes.player;
-    assert.equal(p1.seeds.succulent, 0);
-
-    const cancelRes = cancelTradeListing(p1, listRes.tradeMarket, listRes.listing.id);
-    assert.equal(cancelRes.ok, true);
-    p1 = cancelRes.player;
-    assert.equal(p1.seeds.succulent, 1);
-
-    const listRes2 = createTradeListing(p1, [], 'succulent', 15, 2000);
-    p1 = listRes2.player;
-    const tradeBuy = buyTradeListing(p2, p1, listRes2.tradeMarket, listRes2.listing.id);
-    assert.equal(tradeBuy.ok, true);
-    p1 = tradeBuy.seller;
-    p2 = tradeBuy.buyer;
-    assert.equal(p2.seeds.succulent, 1);
-    assert.equal(p1.credits, STARTING_CREDITS - PLANTS.succulent.seedCost + 15);
-
     // Ready plant auto-harvests at match end
+    p2.seeds.succulent = 1;
     p2 = plantSeed(p2, 'pot-1', 'succulent', 0).player;
     p2.pots[0].growth = 100;
     const manualHarvestTest = harvestPot(p2, 'pot-1');
@@ -405,7 +384,6 @@ describe('Windowbox Wars core rules', () => {
         speedScale: MATCH_SPEED_SCALE,
         players: { 'bot-1': bot },
         shop: createInitialShop({ elapsedSec: 0, matchDurationSec: MATCH_DURATION_SEC, rng: () => 0.5 }),
-        tradeMarket: [],
         sabotageEnabled: false,
       },
       () => 0.99,
@@ -428,7 +406,6 @@ describe('Windowbox Wars core rules', () => {
         speedScale: MATCH_SPEED_SCALE,
         players: { 'bot-1': dryBot },
         shop: createInitialShop({ elapsedSec: 0, matchDurationSec: MATCH_DURATION_SEC, rng: () => 0.5 }),
-        tradeMarket: [],
         sabotageEnabled: false,
       },
       () => 0.99,
@@ -499,7 +476,6 @@ describe('Windowbox Wars core rules', () => {
         speedScale: MATCH_SPEED_SCALE,
         players: { 'bot-1': bot },
         shop: createInitialShop({ elapsedSec: 0, matchDurationSec: MATCH_DURATION_SEC, rng: () => 0.5 }),
-        tradeMarket: [],
         sabotageEnabled: false,
       },
       () => 0.99,

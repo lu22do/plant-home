@@ -9,8 +9,6 @@ import {
   MATCH_DURATION_SEC,
   MAX_POTS,
   MAX_POTS_PER_WINDOW,
-  MAX_TRADE_PRICE,
-  MIN_TRADE_PRICE,
   OVERWATER_DURATION_SEC,
   OVERWATER_GROWTH_PENALTY,
   PHASES,
@@ -348,7 +346,6 @@ export function tickPlayerPots(
     matchDurationSec = MATCH_DURATION_SEC,
     speedScale = 1,
     pollinatedPlants = {},
-    hasActiveListings = false,
     rng = Math.random,
   },
 ) {
@@ -424,7 +421,7 @@ export function tickPlayerPots(
   // Anti-softlock rescue grant
   const totalSeeds = PLANT_ORDER.reduce((sum, type) => sum + (next.seeds[type] || 0), 0);
   const plantedPots = next.pots.filter((pot) => Boolean(pot.plantType)).length;
-  if (next.credits < PLANTS.succulent.seedCost && totalSeeds === 0 && plantedPots === 0 && !hasActiveListings) {
+  if (next.credits < PLANTS.succulent.seedCost && totalSeeds === 0 && plantedPots === 0) {
     next.seeds.succulent = (next.seeds.succulent || 0) + 1;
     events.push({
       type: 'rescue',
@@ -616,64 +613,6 @@ export function buyFromShop(player, shop, itemId) {
   };
 
   return { ok: true, player: nextPlayer, shop: nextShop };
-}
-
-export function createTradeListing(player, tradeMarket, plantType, price, nowMs = Date.now()) {
-  if (!PLANTS[plantType]) return { ok: false, error: 'Invalid seed type.' };
-  const numericPrice = Math.round(Number(price));
-  if (!Number.isFinite(numericPrice) || numericPrice < MIN_TRADE_PRICE || numericPrice > MAX_TRADE_PRICE) {
-    return { ok: false, error: `Price must be between ${MIN_TRADE_PRICE} and ${MAX_TRADE_PRICE} credits.` };
-  }
-  if ((player.seeds[plantType] || 0) < 1) {
-    return { ok: false, error: `You don't have a ${PLANTS[plantType].name} seed to list.` };
-  }
-
-  const nextPlayer = clonePlayer(player);
-  nextPlayer.seeds[plantType] -= 1;
-
-  const listing = {
-    id: `tr-${nowMs}-${Math.floor(Math.random() * 10000)}`,
-    sellerId: player.id,
-    sellerName: player.name,
-    plantType,
-    price: numericPrice,
-    createdAtMs: nowMs,
-  };
-
-  const nextMarket = [...(tradeMarket || []), listing];
-  return { ok: true, player: nextPlayer, tradeMarket: nextMarket, listing };
-}
-
-export function buyTradeListing(buyer, seller, tradeMarket, listingId) {
-  const list = tradeMarket || [];
-  const listing = list.find((item) => item.id === listingId);
-  if (!listing) return { ok: false, error: 'Listing is no longer available.' };
-  if (listing.sellerId === buyer.id) return { ok: false, error: 'Cannot buy your own listing.' };
-  if (buyer.credits < listing.price) {
-    return { ok: false, error: `Need ${listing.price} Seed Credits.` };
-  }
-
-  const nextBuyer = clonePlayer(buyer);
-  nextBuyer.credits -= listing.price;
-  nextBuyer.seeds[listing.plantType] = (nextBuyer.seeds[listing.plantType] || 0) + 1;
-
-  const nextSeller = clonePlayer(seller);
-  nextSeller.credits += listing.price;
-
-  const nextMarket = list.filter((item) => item.id !== listingId);
-  return { ok: true, buyer: nextBuyer, seller: nextSeller, tradeMarket: nextMarket, listing };
-}
-
-export function cancelTradeListing(player, tradeMarket, listingId) {
-  const list = tradeMarket || [];
-  const listing = list.find((item) => item.id === listingId);
-  if (!listing) return { ok: false, error: 'Listing not found.' };
-  if (listing.sellerId !== player.id) return { ok: false, error: 'Not your listing.' };
-
-  const nextPlayer = clonePlayer(player);
-  nextPlayer.seeds[listing.plantType] = (nextPlayer.seeds[listing.plantType] || 0) + 1;
-  const nextMarket = list.filter((item) => item.id !== listingId);
-  return { ok: true, player: nextPlayer, tradeMarket: nextMarket, listing };
 }
 
 export function castCloudyDay(caster, target, elapsedSec, sabotageEnabled = true) {
